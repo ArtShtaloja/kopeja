@@ -1,3 +1,5 @@
+import { farmParts } from './time';
+
 /**
  * Date helpers. All dates travel as ISO "YYYY-MM-DD" strings and are shown as DD.MM.YYYY.
  * Dates are treated as calendar dates (no time zone).
@@ -11,14 +13,6 @@ export function isValidIsoDate(s: string): boolean {
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const dt = new Date(Date.UTC(y, mo - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
-
-/** Today's date in the local time zone as YYYY-MM-DD. */
-export function todayIso(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 /** "2024-03-05" (or a full ISO timestamp) -> "05.03.2024". Returns "—" for empty values. */
@@ -50,9 +44,7 @@ export function calcAge(birthIso: string, now: Date = new Date()): Age | null {
   const by = Number(m[1]);
   const bm = Number(m[2]);
   const bd = Number(m[3]);
-  const ny = now.getFullYear();
-  const nm = now.getMonth() + 1;
-  const nd = now.getDate();
+  const { year: ny, month: nm, day: nd } = farmParts(now);
 
   let years = ny - by;
   let months = nm - bm;
@@ -60,7 +52,7 @@ export function calcAge(birthIso: string, now: Date = new Date()): Age | null {
   if (days < 0) {
     months -= 1;
     // days in the month before the current one
-    days += new Date(ny, nm - 1, 0).getDate();
+    days += new Date(Date.UTC(ny, nm - 1, 0)).getUTCDate();
   }
   if (months < 0) {
     years -= 1;
@@ -96,13 +88,3 @@ export function formatNumber(n: number): string {
   return n.toLocaleString('de-DE');
 }
 
-export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${dd}.${mm}.${d.getFullYear()} ${hh}:${mi}`;
-}

@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, Bird, ChevronLeft, Egg, FileText, HeartPulse, MapPin, Pencil, Wheat } from 'lucide-react';
+import { Archive, ArchiveRestore, Bird, ChevronLeft, MapPin, Pencil, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { FLOCK_PURPOSE_LABELS, formatNumber, type FlockDTO } from '@kopeja/shared';
 import { FlockStatusBadge } from '@/components/shared/badges';
-import { ComingSoon } from '@/components/shared/ComingSoon';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -20,14 +19,19 @@ import { flockPhotoUrl, keys, useFlock } from '@/lib/queries';
 import { FlockInfoTab } from './FlockInfoTab';
 import { MortalityTab } from './MortalityTab';
 import { PILL_TABS_LIST, PILL_TABS_TRIGGER, alivePercent } from './flockUtils';
+import { DocumentsTab } from './tabs/DocumentsTab';
+import { EggsTab } from './tabs/EggsTab';
+import { FeedingTab } from './tabs/FeedingTab';
+import { HealthTab } from './tabs/HealthTab';
+import { HistoryTab } from './tabs/HistoryTab';
 
 const TABS = [
   { value: 'te-dhenat', label: 'Të dhënat' },
-  { value: 'ngordhjet', label: 'Ngordhjet' },
   { value: 'shendeti', label: 'Shëndeti' },
   { value: 'ushqimi', label: 'Ushqimi' },
   { value: 'vezet', label: 'Vezët' },
   { value: 'dokumentet', label: 'Dokumentet' },
+  { value: 'historia', label: 'Historia' },
 ] as const;
 
 function BackLink() {
@@ -103,6 +107,12 @@ function Header({ flock }: { flock: FlockDTO }) {
                 {flock.currentCount === 1 ? 'pulë' : 'pula'} nga {formatNumber(flock.startingCount)} në fillim
               </span>
             </div>
+            {flock.currentCount === 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-900">
+                <TriangleAlert className="size-4 shrink-0" />
+                Pa pula. Kjo tufë nuk numërohet në kujtesat dhe listat e punës.
+              </p>
+            )}
             <div
               className="mt-2.5 h-2 max-w-sm overflow-hidden rounded-full bg-forest-100"
               role="img"
@@ -202,22 +212,26 @@ export default function FlockProfilePage() {
           </TabsList>
 
           <TabsContent value="te-dhenat">
-            <FlockInfoTab flock={flock} />
-          </TabsContent>
-          <TabsContent value="ngordhjet">
-            <MortalityTab flock={flock} />
+            <div className="space-y-6">
+              <FlockInfoTab flock={flock} />
+              {/* The mortality log lives here: adding or deleting an entry updates the live count */}
+              <MortalityTab flock={flock} />
+            </div>
           </TabsContent>
           <TabsContent value="shendeti">
-            <ComingSoon icon={HeartPulse} title="Shëndeti" description="Vaksinat dhe trajtimet e tufës do të regjistrohen këtu, me kujtesa automatike." />
+            <HealthTab flock={flock} />
           </TabsContent>
           <TabsContent value="ushqimi">
-            <ComingSoon icon={Wheat} title="Ushqimi" description="Plani i ushqimit dhe shpenzimet për këtë tufë do të shfaqen këtu." />
+            <FeedingTab flock={flock} />
           </TabsContent>
           <TabsContent value="vezet">
-            <ComingSoon icon={Egg} title="Vezët" description="Prodhimi ditor i vezëve dhe statistikat do të ndiqen këtu." />
+            <EggsTab flock={flock} />
           </TabsContent>
           <TabsContent value="dokumentet">
-            <ComingSoon icon={FileText} title="Dokumentet" description="Dokumentet dhe fotot e tufës do të ruhen këtu." />
+            <DocumentsTab flock={flock} />
+          </TabsContent>
+          <TabsContent value="historia">
+            <HistoryTab flock={flock} />
           </TabsContent>
         </Tabs>
       </div>

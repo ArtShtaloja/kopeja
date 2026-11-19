@@ -13,11 +13,14 @@ import {
   type CowLookupItem,
   type CowPhotoDTO,
   type CowFormValues,
+  todayIso,
 } from '@kopeja/shared';
 import { prisma } from '../db';
 import { AppError, paged, paramId, uid } from '../lib/http';
 import { dateIn, dateOut, moneyOut, textIn, todayDate } from '../lib/serialize';
 import { removeStored, storeImage, upload } from '../lib/files';
+import { cowHealthBadges } from '../lib/healthQueries';
+import { documentUpload, listAnimalDocuments, uploadAnimalDocuments } from './documents';
 
 export const cowsRouter = Router();
 
@@ -29,10 +32,12 @@ const detailInclude = {
 } satisfies Prisma.CowInclude;
 type CowWithDetail = Prisma.CowGetPayload<{ include: typeof detailInclude }>;
 
-function toDetail(c: CowWithDetail): CowDetail {
+function toDetail(c: CowWithDetail, badges: { withdrawalMilkUntil: string | null; withdrawalMeatUntil: string | null; vaccineOverdue: boolean }): CowDetail {
   return {
+    ...badges,
     id: c.id,
     earTag: c.earTag,
+    earTagIsTemporary: c.earTagIsTemporary,
     name: c.name,
     category: c.category,
     sex: c.sex,
@@ -62,10 +67,11 @@ function toDetail(c: CowWithDetail): CowDetail {
   };
 }
 
-async function loadDetail(userId: number, id: number): Promise<CowWithDetail> {
+async function loadDetail(userId: number, id: number): Promise<CowDetail> {
   const cow = await prisma.cow.findFirst({ where: { id, userId }, include: detailInclude });
   if (!cow) throw new AppError(404, 'Lopa nuk u gjet.');
-  return cow;
+  const badges = await cowHealthBadges(userId, [id], todayIso());
+  return toDetail(cow, badges.get(id)!);
 }
 
 // ---------------------------------------------------------------- list
@@ -117,6 +123,7 @@ cowsRouter.get('/', async (req, res) => {
       select: {
         id: true,
         earTag: true,
+        earTagIsTemporary: true,
         name: true,
         category: true,
         sex: true,
@@ -130,9 +137,12 @@ cowsRouter.get('/', async (req, res) => {
     }),
   ]);
 
+  const badges = await cowHealthBadges(userId, rows.map((r) => r.id), todayIso());
   const items: CowListItem[] = rows.map((c) => ({
+    ...badges.get(c.id)!,
     id: c.id,
     earTag: c.earTag,
+    earTagIsTemporary: c.earTagIsTemporary,
     name: c.name,
     category: c.category,
     sex: c.sex,
@@ -154,11 +164,12 @@ cowsRouter.get('/lookup', async (req, res) => {
   if (q.q) where.OR = [{ earTag: { contains: q.q } }, { name: { contains: q.q } }];
   if (q.sex) where.sex = q.sex;
   if (q.excludeId) where.id = { not: q.excludeId };
+  if (q.activeOnly === '1') where.status = 'ACTIVE';
   const rows = await prisma.cow.findMany({
     where,
     orderBy: [{ status: 'asc' }, { earTag: 'asc' }],
     take: 20,
-    select: { id: true, earTag: true, name: true, category: true },
+    select: { id: true, earTag: true, name: true, category: true, status: true },
   });
   const items: CowLookupItem[] = rows;
   res.json(items);
@@ -297,11 +308,11 @@ cowsRouter.post('/', async (req, res) => {
     return created;
   });
 
-  res.status(201).json(toDetail(await loadDetail(userId, cow.id)));
+  res.status(201).json(await loadDetail(userId, cow.id));
 });
 
 cowsRouter.get('/:id', async (req, res) => {
-  res.json(toDetail(await loadDetail(uid(req), paramId(req))));
+  res.json(await loadDetail(uid(req), paramId(req)));
 });
 
 cowsRouter.put('/:id', async (req, res) => {
@@ -317,6 +328,8 @@ cowsRouter.put('/:id', async (req, res) => {
   const { locationName } = await validateRefs(userId, input, id);
   if (input.earTag !== old.earTag) await assertEarTagFree(userId, input.earTag, id);
   const data = buildData(input);
+  // Typing a different ear tag replaces the placeholder: the animal now has its real tag.
+  if (old.earTagIsTemporary && input.earTag !== old.earTag) data.earTagIsTemporary = false;
 
   const events: EventInput[] = [];
   const changed = TRACKED_FIELDS.filter(
@@ -341,7 +354,7 @@ cowsRouter.put('/:id', async (req, res) => {
     ...(events.length ? [prisma.cowEvent.createMany({ data: events })] : []),
   ]);
 
-  res.json(toDetail(await loadDetail(userId, id)));
+  res.json(await loadDetail(userId, id));
 });
 
 /** Quick status change from the profile page (sold / dead / slaughtered / back to active). */
@@ -364,7 +377,7 @@ cowsRouter.post('/:id/status', async (req, res) => {
     prisma.cow.update({ where: { id }, data: patch }),
     ...(old.status !== input.status ? [prisma.cowEvent.create({ data: statusEvent(userId, id, old.status, patch) })] : []),
   ]);
-  res.json(toDetail(await loadDetail(userId, id)));
+  res.json(await loadDetail(userId, id));
 });
 
 // ---------------------------------------------------------------- timeline
@@ -377,10 +390,11 @@ cowsRouter.get('/:id/events', async (req, res) => {
     select: { dateOfBirth: true, origin: true, purchaseDate: true, seller: true, purchasePrice: true },
   });
   if (!cow) throw new AppError(404, 'Lopa nuk u gjet.');
-  const stored = await prisma.cowEvent.findMany({
-    where: { cowId: id, userId },
-    orderBy: [{ eventDate: 'desc' }, { id: 'desc' }],
-  });
+  const [stored, health, generalDocs] = await Promise.all([
+    prisma.cowEvent.findMany({ where: { cowId: id, userId }, orderBy: [{ eventDate: 'desc' }, { id: 'desc' }] }),
+    prisma.healthRecord.findMany({ where: { cowId: id, userId } }),
+    prisma.document.findMany({ where: { cowId: id, userId, healthRecordId: null } }),
+  ]);
 
   const items: (CowEventDTO & { sortKey: number })[] = stored.map((e) => ({
     id: `e${e.id}`,
@@ -389,6 +403,35 @@ cowsRouter.get('/:id/events', async (req, res) => {
     data: (e.data ?? {}) as Record<string, unknown>,
     sortKey: e.eventDate.getTime() * 1000 + (e.id % 1000),
   }));
+  // Vaccines, treatments, vet visits and general documents are read from their own tables.
+  for (const h of health) {
+    items.push({
+      id: `h${h.id}`,
+      type: h.kind,
+      eventDate: dateOut(h.recordDate)!,
+      data: {
+        recordId: h.id,
+        vaccineName: h.vaccineName,
+        dose: h.dose,
+        vetName: h.vetName,
+        nextDueDate: dateOut(h.nextDueDate),
+        diagnosis: h.diagnosis,
+        medicine: h.medicine,
+        withdrawalMilkUntil: dateOut(h.withdrawalMilkUntil),
+        withdrawalMeatUntil: dateOut(h.withdrawalMeatUntil),
+      },
+      sortKey: h.recordDate.getTime() * 1000 + (h.id % 1000),
+    });
+  }
+  for (const d of generalDocs) {
+    items.push({
+      id: `d${d.id}`,
+      type: 'DOCUMENT',
+      eventDate: dateOut(d.docDate ?? d.createdAt)!,
+      data: { documentId: d.id, title: d.title, docType: d.docType },
+      sortKey: (d.docDate ?? d.createdAt).getTime() * 1000 + (d.id % 1000),
+    });
+  }
   // Birth and purchase are always derived from the current profile data.
   if (cow.dateOfBirth) {
     items.push({
@@ -445,7 +488,7 @@ cowsRouter.post('/:id/photos', upload.array('photos', 10), async (req, res) => {
     }),
     prisma.cowEvent.create({ data: event(userId, id, 'PHOTO_ADDED', todayDate(), { count: stored.length }) }),
   ]);
-  res.status(201).json(toDetail(await loadDetail(userId, id)));
+  res.status(201).json(await loadDetail(userId, id));
 });
 
 cowsRouter.put('/:id/photos/:photoId/main', async (req, res) => {
@@ -462,7 +505,7 @@ cowsRouter.put('/:id/photos/:photoId/main', async (req, res) => {
   await prisma.$transaction(
     ordered.map((pid, index) => prisma.cowPhoto.update({ where: { id: pid }, data: { sortOrder: index } })),
   );
-  res.json(toDetail(await loadDetail(userId, id)));
+  res.json(await loadDetail(userId, id));
 });
 
 cowsRouter.delete('/:id/photos/:photoId', async (req, res) => {
@@ -473,5 +516,10 @@ cowsRouter.delete('/:id/photos/:photoId', async (req, res) => {
   if (!photo) throw new AppError(404, 'Fotoja nuk u gjet.');
   await prisma.cowPhoto.delete({ where: { id: photoId } });
   await removeStored(photo.path, photo.thumbPath);
-  res.json(toDetail(await loadDetail(userId, id)));
+  res.json(await loadDetail(userId, id));
 });
+
+// ---------------------------------------------------------------- documents
+
+cowsRouter.get('/:id/documents', (req, res) => listAnimalDocuments(req, res, 'cow'));
+cowsRouter.post('/:id/documents', documentUpload, (req, res) => uploadAnimalDocuments(req, res, 'cow'));

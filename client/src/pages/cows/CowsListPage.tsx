@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, Printer, Search, SlidersHorizontal, Syringe, X } from 'lucide-react';
 import { COW_SORT_FIELDS, formatNumber, type CowSortField } from '@kopeja/shared';
 import { CowIcon } from '@/components/icons';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -21,9 +22,11 @@ import {
 } from '@/components/ui/sheet';
 import { useDebounced } from '@/hooks/useDebounced';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useCowList, useLists } from '@/lib/queries';
+import { BulkVaccinationDialog } from '@/pages/health/BulkVaccinationDialog';
+import { keys, useCowList, useLists } from '@/lib/queries';
 import { CowFilters, type CowFilterValues } from './CowFilters';
 import { CowCards, CowTable } from './CowListItems';
+import { useCowSelection } from './useCowSelection';
 
 const PAGE_SIZE = 20;
 
@@ -42,6 +45,10 @@ export default function CowsListPage() {
   usePageTitle('Lopët');
   const [sp, setSp] = useSearchParams();
   const lists = useLists();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const selection = useCowSelection();
+  const [vaccinateOpen, setVaccinateOpen] = useState(false);
 
   const status = sp.get('status') ?? 'ACTIVE';
   const archive = status !== 'ACTIVE';
@@ -285,8 +292,8 @@ export default function CowsListPage() {
         )
       ) : (
         <div className={query.isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
-          <CowTable items={items} sort={sort} order={order} onSort={toggleSort} />
-          <CowCards items={items} />
+          <CowTable items={items} sort={sort} order={order} onSort={toggleSort} selection={selection} />
+          <CowCards items={items} selection={selection} />
           {data && (
             <Pagination
               page={data.page}
@@ -302,6 +309,42 @@ export default function CowsListPage() {
           )}
         </div>
       )}
+
+      {/* Bulk actions for the selected (active) cows */}
+      {selection.count > 0 && (
+        <div
+          role="region"
+          aria-label="Veprime për lopët e zgjedhura"
+          className="sticky bottom-20 z-30 mt-5 flex flex-wrap items-center gap-2 rounded-3xl border border-forest-200 bg-card/95 p-3 shadow-lift backdrop-blur lg:bottom-4"
+        >
+          <p className="mr-auto px-2 text-sm font-semibold text-forest-900">
+            {selection.count === 1 ? '1 lopë e zgjedhur' : `${formatNumber(selection.count)} lopë të zgjedhura`}
+          </p>
+          <Button className="flex-1 sm:flex-none" onClick={() => setVaccinateOpen(true)}>
+            <Syringe /> Regjistro vaksinë
+          </Button>
+          <Button
+            variant="outline"
+            className="flex-1 sm:flex-none"
+            onClick={() => navigate(`/printo-etiketat?cows=${selection.ids.join(',')}`)}
+          >
+            <Printer /> Printo etiketat
+          </Button>
+          <Button variant="ghost" onClick={selection.clear}>
+            Pastro zgjedhjen
+          </Button>
+        </div>
+      )}
+
+      <BulkVaccinationDialog
+        open={vaccinateOpen}
+        onOpenChange={setVaccinateOpen}
+        cowIds={selection.ids}
+        onDone={() => {
+          selection.clear();
+          void qc.invalidateQueries({ queryKey: keys.cows });
+        }}
+      />
 
       {/* Mobile filter sheet */}
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>

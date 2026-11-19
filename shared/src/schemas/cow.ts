@@ -10,7 +10,7 @@ import {
   type CowCategory,
   type Sex,
 } from '../enums';
-import { todayIso } from '../dates';
+import { todayIso } from '../time';
 import { idOrNull, idParam, moneyText, optionalDate, pageQuery, sortOrder, text } from './common';
 
 /** Cows and heifers are female, bulls are male, calves can be either. */
@@ -106,4 +106,6 @@ export const cowLookupQuerySchema = z.object({
   q: z.string().trim().max(80).default(''),
   sex: z.enum(SEXES).optional(),
   excludeId: idParam.optional(),
+  /** "1" = only active cows (sold, dead and slaughtered cows are left out). */
+  activeOnly: z.enum(['1', '0']).optional(),
 });

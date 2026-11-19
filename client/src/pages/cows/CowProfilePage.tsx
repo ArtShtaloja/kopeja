@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Baby, ChevronLeft, FileText, HeartPulse, MapPin, Milk, Pencil, Repeat, Scale, Wheat, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, MapPin, Pencil, Repeat } from 'lucide-react';
 import { CATEGORY_LABELS, SEX_LABELS, formatAge } from '@kopeja/shared';
 import { CategoryBadge, StatusBadge } from '@/components/shared/badges';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { CowBadges } from '@/components/shared/CowBadges';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PhotoThumb } from '@/components/shared/PhotoThumb';
@@ -16,24 +16,25 @@ import { cowPhotoUrl, useCow } from '@/lib/queries';
 import { CowDataTab } from './CowDataTab';
 import { CowHistoryTab } from './CowHistoryTab';
 import { StatusDialog } from './StatusDialog';
+import { BreedingTab } from './tabs/BreedingTab';
+import { DocumentsTab } from './tabs/DocumentsTab';
+import { FeedingTab } from './tabs/FeedingTab';
+import { HealthTab } from './tabs/HealthTab';
+import { MilkTab } from './tabs/MilkTab';
+import { WeightTab } from './tabs/WeightTab';
 
-interface SoonTab {
-  value: string;
-  label: string;
-  icon: LucideIcon;
-  description: string;
-}
+const TAB_DEFS = [
+  { value: 'te-dhenat', label: 'Të dhënat' },
+  { value: 'shendeti', label: 'Shëndeti' },
+  { value: 'ushqimi', label: 'Ushqimi' },
+  { value: 'qumeshti', label: 'Qumështi' },
+  { value: 'riprodhimi', label: 'Riprodhimi' },
+  { value: 'pesha', label: 'Pesha' },
+  { value: 'dokumentet', label: 'Dokumentet' },
+  { value: 'historia', label: 'Historia' },
+] as const;
 
-const SOON_TABS: SoonTab[] = [
-  { value: 'shendeti', label: 'Shëndeti', icon: HeartPulse, description: 'Vaksinat, trajtimet dhe vizitat te veterineri, me kujtesa për datat e radhës.' },
-  { value: 'ushqimi', label: 'Ushqimi', icon: Wheat, description: 'Plani i ushqimit për këtë lopë: sasitë, llojet dhe ndryshimet.' },
-  { value: 'qumeshti', label: 'Qumështi', icon: Milk, description: 'Prodhimi ditor i qumështit në litra dhe krahasimi me kohën.' },
-  { value: 'riprodhimi', label: 'Riprodhimi', icon: Baby, description: 'Inseminimi, shtatzënia dhe pjelljet e kësaj lopë.' },
-  { value: 'pesha', label: 'Pesha', icon: Scale, description: 'Peshimet në kg dhe rritja me kalimin e kohës.' },
-  { value: 'dokumentet', label: 'Dokumentet', icon: FileText, description: 'Pasaporta, certifikatat dhe dokumentet veterinare (PDF dhe foto).' },
-];
-
-const TABS = ['te-dhenat', ...SOON_TABS.map((t) => t.value), 'historia'];
+const TABS: string[] = TAB_DEFS.map((t) => t.value);
 
 const tabTrigger =
   'min-h-10 flex-none rounded-xl px-4 text-sm font-semibold whitespace-nowrap data-active:bg-card data-active:text-forest-800 data-active:shadow-soft';
@@ -99,9 +100,14 @@ export default function CowProfilePage() {
               <StatusBadge status={cow.status} />
               <CategoryBadge category={cow.category} />
             </div>
+            <CowBadges data={cow} className="mt-2" />
             <h1 className="mt-2 font-heading text-3xl font-semibold text-forest-900 sm:text-4xl">{title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 font-mono text-xs font-bold text-amber-900">
+              <span
+                className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
+                  cow.earTagIsTemporary ? 'bg-stone-100 text-stone-600 italic' : 'bg-amber-100 text-amber-900'
+                }`}
+              >
                 {cow.earTag}
               </span>
               <span>{CATEGORY_LABELS[cow.category]} · {SEX_LABELS[cow.sex]}</span>
@@ -130,24 +136,35 @@ export default function CowProfilePage() {
       <Tabs value={tab} onValueChange={(v) => setSp(v === 'te-dhenat' ? {} : { tab: v }, { replace: true })}>
         <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <TabsList className="h-auto w-max min-w-full justify-start gap-1 rounded-2xl bg-muted p-1 group-data-horizontal/tabs:h-auto sm:min-w-0">
-            <TabsTrigger value="te-dhenat" className={tabTrigger}>Të dhënat</TabsTrigger>
-            {SOON_TABS.map((t) => (
+            {TAB_DEFS.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className={tabTrigger}>
                 {t.label}
               </TabsTrigger>
             ))}
-            <TabsTrigger value="historia" className={tabTrigger}>Historia</TabsTrigger>
           </TabsList>
         </div>
 
         <TabsContent value="te-dhenat" className="mt-4">
           <CowDataTab cow={cow} />
         </TabsContent>
-        {SOON_TABS.map((t) => (
-          <TabsContent key={t.value} value={t.value} className="mt-4">
-            <ComingSoon icon={t.icon} title={t.label} description={t.description} />
-          </TabsContent>
-        ))}
+        <TabsContent value="shendeti" className="mt-4">
+          <HealthTab cow={cow} />
+        </TabsContent>
+        <TabsContent value="ushqimi" className="mt-4">
+          <FeedingTab cow={cow} />
+        </TabsContent>
+        <TabsContent value="qumeshti" className="mt-4">
+          <MilkTab cow={cow} />
+        </TabsContent>
+        <TabsContent value="riprodhimi" className="mt-4">
+          <BreedingTab cow={cow} />
+        </TabsContent>
+        <TabsContent value="pesha" className="mt-4">
+          <WeightTab cow={cow} />
+        </TabsContent>
+        <TabsContent value="dokumentet" className="mt-4">
+          <DocumentsTab cow={cow} />
+        </TabsContent>
         <TabsContent value="historia" className="mt-4">
           <CowHistoryTab cowId={cow.id} />
         </TabsContent>

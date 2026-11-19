@@ -2,8 +2,12 @@
   "name": "kopeja",
   "private": true,
   "version": "0.1.0",
-  "description": "Kopeja – farm animal management system",
-  "workspaces": ["shared", "server", "client"],
+  "description": "Kopeja \u2013 farm animal management system",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "concurrently -k -n server,client -c green,blue \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
@@ -12,7 +16,8 @@
     "db:deploy": "npm run db:deploy -w server",
     "create-user": "npm run create-user -w server --",
     "reset-password": "npm run reset-password -w server --",
-    "seed": "npm run seed -w server"
+    "seed": "npm run seed -w server",
+    "dev:clean": "rm -rf client/node_modules/.vite && npm run dev"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

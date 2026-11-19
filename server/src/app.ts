@@ -1,24 +1,27 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { env } from './env';
 import { sessionMiddleware } from './session';
 import { requireAuth } from './middleware/auth';
+import { originCheck } from './middleware/origin';
 import { errorHandler, notFound } from './middleware/error';
 import { authRouter } from './routes/auth';
 import { cowsRouter } from './routes/cows';
 import { dashboardRouter } from './routes/dashboard';
+import { documentsRouter } from './routes/documents';
 import { filesRouter } from './routes/files';
 import { flocksRouter } from './routes/flocks';
+import { healthRouter } from './routes/health';
 import { listsRouter } from './routes/lists';
 import { settingsRouter } from './routes/settings';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  if (env.isProd) app.set('trust proxy', 1);
+  // The API sits behind the Vite proxy (and, remotely, a dev tunnel): trust only loopback hops, so
+  // req.ip is the real client address (rate limiting works per user, not "everyone is 127.0.0.1").
+  app.set('trust proxy', 'loopback');
 
   const csp = helmet.contentSecurityPolicy.getDefaultDirectives();
   app.use(
@@ -38,7 +41,7 @@ export function createApp() {
     });
   }
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/ping', (_req, res) => {
     res.json({ ok: true });
   });
 
@@ -54,6 +57,7 @@ export function createApp() {
       },
     }),
   );
+  app.use('/api', originCheck);
   app.use('/api', sessionMiddleware);
 
   app.use('/api/auth', authRouter);
@@ -61,16 +65,11 @@ export function createApp() {
   app.use('/api/dashboard', requireAuth, dashboardRouter);
   app.use('/api/cows', requireAuth, cowsRouter);
   app.use('/api/flocks', requireAuth, flocksRouter);
+  app.use('/api/health', requireAuth, healthRouter);
+  app.use('/api/documents', requireAuth, documentsRouter);
   app.use('/api/settings', requireAuth, settingsRouter);
   app.use('/api/files', requireAuth, filesRouter);
   app.use('/api', notFound);
-
-  // In production the built client is served by this same server.
-  const clientDist = path.resolve(import.meta.dirname, '../../client/dist');
-  if (env.isProd && existsSync(clientDist)) {
-    app.use(express.static(clientDist));
-    app.use((_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
-  }
 
   app.use(errorHandler);
   return app;

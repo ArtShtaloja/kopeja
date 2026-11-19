@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { formatDate, todayIso } from '@kopeja/shared';
+import { farmParts, formatDate, todayIso } from '@kopeja/shared';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -36,7 +36,9 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const query = useDashboard();
 
+  // Greeting and date use the farm's time zone (Europe/Belgrade), not the phone's.
   const now = new Date();
+  const parts = farmParts(now);
   const firstName = user?.ownerName?.trim().split(/\s+/)[0];
 
   return (
@@ -44,12 +46,12 @@ export default function DashboardPage() {
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
         <div className="min-w-0">
           <h1 className="font-heading text-3xl font-semibold text-forest-900 md:text-4xl">
-            {greeting(now.getHours())}
+            {greeting(parts.hour)}
             {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground md:text-base">
             {user?.farmName ? `${user.farmName} – ` : ''}
-            {WEEKDAYS[now.getDay()]?.toLowerCase()}, {formatDate(todayIso(now))}
+            {WEEKDAYS[parts.weekday]?.toLowerCase()}, {formatDate(todayIso(now))}
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">

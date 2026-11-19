@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FLOCK_PURPOSES, FLOCK_SORT_FIELDS } from '../enums';
-import { todayIso } from '../dates';
+import { todayIso } from '../time';
 import { idOrNull, idParam, optionalDate, pageQuery, requiredDate, sortOrder, text } from './common';
 
 export const flockFormSchema = z

@@ -1,3 +1,5 @@
+import { todayIso } from '@kopeja/shared';
+
 /** Helpers for converting between API strings and database values. */
 
 /** Prisma returns @db.Date as a Date at UTC midnight. */
@@ -20,7 +22,7 @@ export function moneyOut(d: { toNumber(): number } | null | undefined): number |
   return d ? d.toNumber() : null;
 }
 
+/** Today's date (Europe/Belgrade) as a Date at UTC midnight, ready for @db.Date columns. */
 export function todayDate(): Date {
-  const n = new Date();
-  return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
+  return new Date(`${todayIso()}T00:00:00.000Z`);
 }

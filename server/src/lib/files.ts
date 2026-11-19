@@ -63,6 +63,8 @@ export async function processImage(buf: Buffer): Promise<{ full: Buffer; thumb: 
 export interface StoredImage {
   path: string; // relative to uploadRoot
   thumbPath: string;
+  /** Size in bytes of the stored (compressed) image. */
+  size: number;
 }
 
 /** Saves the processed image + thumbnail under uploads/<userId>/<folder>/. */
@@ -75,7 +77,7 @@ export async function storeImage(userId: number, folder: string, buf: Buffer): P
   const relThumb = path.join(dir, `${id}_t.jpg`);
   await fs.writeFile(path.join(uploadRoot, rel), full);
   await fs.writeFile(path.join(uploadRoot, relThumb), thumb);
-  return { path: rel, thumbPath: relThumb };
+  return { path: rel, thumbPath: relThumb, size: full.length };
 }
 
 /** Resolves a stored relative path and makes sure it cannot escape the uploads folder. */
@@ -91,4 +93,22 @@ export async function removeStored(...rels: (string | null | undefined)[]): Prom
       .filter((r): r is string => !!r)
       .map((r) => fs.rm(absoluteUploadPath(r), { force: true }).catch(() => {})),
   );
+}
+
+/** multer decodes file names as latin1; browsers send UTF-8 (ë, ç ...). */
+export function decodeUploadName(name: string): string {
+  try {
+    return Buffer.from(name, 'latin1').toString('utf8');
+  } catch {
+    return name;
+  }
+}
+
+/** Writes raw bytes (used for PDFs) under uploads/<userId>/<folder>/. */
+export async function storeRawFile(userId: number, folder: string, buf: Buffer, ext: string): Promise<string> {
+  const dir = path.join(String(userId), folder);
+  await fs.mkdir(path.join(uploadRoot, dir), { recursive: true });
+  const rel = path.join(dir, `${crypto.randomUUID()}.${ext}`);
+  await fs.writeFile(path.join(uploadRoot, rel), buf);
+  return rel;
 }

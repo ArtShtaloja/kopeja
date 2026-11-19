@@ -12,6 +12,17 @@ import { PhotoThumb } from '@/components/shared/PhotoThumb';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { flockPhotoUrl } from '@/lib/queries';
 
+/** Shown when every bird of a flock is gone: such flocks are treated as inactive in the work lists. */
+function NoBirdsBadge({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 ${className}`}
+    >
+      Pa pula
+    </span>
+  );
+}
+
 const thumb = (f: FlockDTO) => (f.hasPhoto ? flockPhotoUrl(f.id, true) : null);
 const subtitle = (f: FlockDTO) => [f.breed, FLOCK_PURPOSE_LABELS[f.purpose]].filter(Boolean).join(' · ');
 
@@ -39,6 +50,7 @@ export function FlockCards({ items }: { items: FlockDTO[] }) {
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <p className="font-heading text-2xl leading-none font-semibold text-forest-800">{formatNumber(f.currentCount)}</p>
               <p className="text-xs text-muted-foreground">nga {formatNumber(f.startingCount)}</p>
+              {f.currentCount === 0 && <NoBirdsBadge />}
               {f.status === 'ARCHIVED' && <FlockStatusBadge status={f.status} />}
             </div>
           </Link>
@@ -124,6 +136,7 @@ export function FlockTable({ items, sort, order, onSort }: TableProps) {
               <TableCell>
                 <span className="font-heading text-lg font-semibold text-forest-800">{formatNumber(f.currentCount)}</span>
                 <span className="ml-1.5 text-xs text-muted-foreground">nga {formatNumber(f.startingCount)}</span>
+                {f.currentCount === 0 && <NoBirdsBadge className="ml-2" />}
               </TableCell>
               <TableCell>{f.locationName ?? '—'}</TableCell>
               <TableCell>{formatDate(f.acquiredDate)}</TableCell>

@@ -13,15 +13,14 @@ import { prisma } from '../src/db';
 import { uploadRoot } from '../src/env';
 import { storeImage } from '../src/lib/files';
 import { parseArgs } from '../scripts/prompt';
+import { seedHealth } from './seed-parts/health';
+import type { SeedCtx } from './seed-parts/util';
+import { dateOf } from './seed-parts/util';
 
 const DEMO_EMAIL = 'demo@kopeja.local';
 const DEMO_PASSWORD = 'Demo12345!';
 
-const DAY = 24 * 60 * 60 * 1000;
-function daysAgo(n: number): Date {
-  const d = new Date(Date.now() - n * DAY);
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-}
+const daysAgo = (n: number): Date => dateOf(-n);
 
 // ----------------------------------------------------------------- placeholder pictures
 
@@ -169,6 +168,7 @@ async function wipeUserData(userId: number) {
   await prisma.flock.deleteMany({ where: { userId } }); // mortality cascades
   await prisma.location.deleteMany({ where: { userId } });
   await prisma.customBreed.deleteMany({ where: { userId } });
+  await prisma.vaccineTemplate.deleteMany({ where: { userId } });
   await fs.rm(path.join(uploadRoot, String(userId)), { recursive: true, force: true });
 }
 
@@ -331,6 +331,7 @@ async function main() {
       ],
     },
   ];
+  const flockIds: number[] = [];
   for (const f of flocks) {
     const dead = f.mortality.reduce((a, m) => a + m.count, 0);
     const flock = await prisma.flock.create({
@@ -349,10 +350,14 @@ async function main() {
         createdAt: new Date(Date.now() - (6 + flocks.indexOf(f)) * 24 * 60 * 60 * 1000),
       },
     });
+    flockIds.push(flock.id);
     await prisma.flockMortality.createMany({
       data: f.mortality.map((m) => ({ userId, flockId: flock.id, date: daysAgo(m.daysAgo), count: m.count, cause: m.cause })),
     });
   }
+
+  const ctx: SeedCtx = { userId, cows: ids, flockIds, locs, large: args.large === 'true' };
+  await seedHealth(ctx);
 
   console.log(`\nSeeded ${SPECS.length} cows and ${flocks.length} flocks for ${email}.`);
   if (isDemo) console.log(`Demo login:  ${DEMO_EMAIL}  /  ${DEMO_PASSWORD}\n`);

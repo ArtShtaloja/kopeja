@@ -50,6 +50,20 @@ enum FlockStatus {
   ARCHIVED
 }
 
+enum HealthKind {
+  VACCINATION
+  TREATMENT
+  VET_VISIT
+}
+
+enum DocType {
+  PASSPORT
+  REGISTRATION
+  PURCHASE
+  HEALTH
+  OTHER
+}
+
 enum Species {
   COW
   CHICKEN
@@ -64,14 +78,18 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  sessions       Session[]
-  locations      Location[]
-  customBreeds   CustomBreed[]
-  cows           Cow[]
-  cowPhotos      CowPhoto[]
-  cowEvents      CowEvent[]
-  flocks         Flock[]
-  flockMortality FlockMortality[]
+  sessions         Session[]
+  locations        Location[]
+  customBreeds     CustomBreed[]
+  cows             Cow[]
+  cowPhotos        CowPhoto[]
+  cowEvents        CowEvent[]
+  flocks           Flock[]
+  flockMortality   FlockMortality[]
+  flockEvents      FlockEvent[]
+  vaccineTemplates VaccineTemplate[]
+  healthRecords    HealthRecord[]
+  documents        Document[]
 
   @@map("users")
 }
@@ -121,6 +139,8 @@ model Cow {
   id                 Int          @id @default(autoincrement())
   userId             Int          @map("user_id")
   earTag             String       @map("ear_tag") @db.VarChar(40)
+  /// True while the animal only has a generated placeholder tag (e.g. PËRK-0001) instead of a real ear tag.
+  earTagIsTemporary  Boolean      @default(false) @map("ear_tag_is_temporary")
   name               String?      @db.VarChar(80)
   category           CowCategory
   sex                Sex
@@ -146,14 +166,16 @@ model Cow {
   createdAt          DateTime     @default(now()) @map("created_at")
   updatedAt          DateTime     @updatedAt @map("updated_at")
 
-  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  location Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  mother   Cow?       @relation("Mother", fields: [motherId], references: [id], onDelete: SetNull)
-  father   Cow?       @relation("Father", fields: [fatherId], references: [id], onDelete: SetNull)
-  motherOf Cow[]      @relation("Mother")
-  fatherOf Cow[]      @relation("Father")
-  photos   CowPhoto[]
-  events   CowEvent[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location      Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  mother        Cow?           @relation("Mother", fields: [motherId], references: [id], onDelete: SetNull)
+  father        Cow?           @relation("Father", fields: [fatherId], references: [id], onDelete: SetNull)
+  motherOf      Cow[]          @relation("Mother")
+  fatherOf      Cow[]          @relation("Father")
+  photos        CowPhoto[]
+  events        CowEvent[]
+  healthRecords HealthRecord[]
+  documents     Document[]
 
   @@unique([userId, earTag])
   @@index([userId, status])
@@ -162,6 +184,7 @@ model Cow {
   @@index([userId, locationId])
   @@index([userId, breed])
   @@index([userId, createdAt])
+  @@index([userId, earTagIsTemporary])
   @@map("cows")
 }
 
@@ -216,9 +239,12 @@ model Flock {
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  location  Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  mortality FlockMortality[]
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location      Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  mortality     FlockMortality[]
+  events        FlockEvent[]
+  healthRecords HealthRecord[]
+  documents     Document[]
 
   @@index([userId, status])
   @@index([userId, name])
@@ -240,4 +266,132 @@ model FlockMortality {
 
   @@index([userId, flockId, date])
   @@map("flock_mortality")
+}
+
+/// Timeline ("Historia") of a flock. Mortality entries and (later) health records are added at read time.
+model FlockEvent {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  flockId   Int      @map("flock_id")
+  type      String   @db.VarChar(40)
+  eventDate DateTime @map("event_date") @db.Date
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flock Flock @relation(fields: [flockId], references: [id], onDelete: Cascade)
+
+  @@index([userId, flockId, eventDate])
+  @@map("flock_events")
+}
+
+/// Saved vaccines ("templates") with an optional repeat interval used to suggest the next due date.
+model VaccineTemplate {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @map("user_id")
+  species            Species
+  name               String   @db.VarChar(120)
+  repeatIntervalDays Int?     @map("repeat_interval_days")
+  notes              String?  @db.VarChar(300)
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  records HealthRecord[]
+
+  @@unique([userId, species, name])
+  @@map("vaccine_templates")
+}
+
+/// Vaccinations, treatments and vet visits for a cow OR a flock (exactly one of cow_id / flock_id is set).
+model HealthRecord {
+  id         Int        @id @default(autoincrement())
+  userId     Int        @map("user_id")
+  kind       HealthKind
+  cowId      Int?       @map("cow_id")
+  flockId    Int?       @map("flock_id")
+  recordDate DateTime   @map("record_date") @db.Date
+
+  // vaccinations
+  vaccineTemplateId Int?      @map("vaccine_template_id")
+  vaccineName       String?   @map("vaccine_name") @db.VarChar(120)
+  /// Used to find "the previous dose of the same vaccine": "t:<templateId>" or "n:<lower-cased trimmed name>".
+  vaccineKey        String?   @map("vaccine_key") @db.VarChar(160)
+  batchNumber       String?   @map("batch_number") @db.VarChar(80)
+  nextDueDate       DateTime? @map("next_due_date") @db.Date
+
+  // shared
+  dose    String?  @db.VarChar(80)
+  vetName String?  @map("vet_name") @db.VarChar(120)
+  cost    Decimal? @db.Decimal(10, 2)
+  notes   String?  @db.Text
+
+  // treatments and vet visits
+  diagnosis String? @db.VarChar(200)
+  treatment String? @db.VarChar(300)
+  medicine  String? @db.VarChar(160)
+  duration  String? @db.VarChar(80)
+
+  // withdrawal ("karenca"): cows use milk + meat, flocks use eggs + meat
+  withdrawalMilkDays  Int?      @map("withdrawal_milk_days")
+  withdrawalEggsDays  Int?      @map("withdrawal_eggs_days")
+  withdrawalMeatDays  Int?      @map("withdrawal_meat_days")
+  withdrawalMilkUntil DateTime? @map("withdrawal_milk_until") @db.Date
+  withdrawalEggsUntil DateTime? @map("withdrawal_eggs_until") @db.Date
+  withdrawalMeatUntil DateTime? @map("withdrawal_meat_until") @db.Date
+
+  /// Records created together by one bulk vaccination share this id.
+  bulkGroupId String?  @map("bulk_group_id") @db.VarChar(36)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow       Cow?             @relation(fields: [cowId], references: [id], onDelete: Cascade)
+  flock     Flock?           @relation(fields: [flockId], references: [id], onDelete: Cascade)
+  template  VaccineTemplate? @relation(fields: [vaccineTemplateId], references: [id], onDelete: SetNull)
+  documents Document[]
+
+  @@index([userId, recordDate])
+  @@index([userId, kind, recordDate])
+  @@index([userId, cowId, recordDate])
+  @@index([userId, flockId, recordDate])
+  @@index([userId, cowId, vaccineKey, recordDate])
+  @@index([userId, flockId, vaccineKey, recordDate])
+  @@index([userId, kind, nextDueDate])
+  @@index([userId, withdrawalMilkUntil])
+  @@index([userId, withdrawalEggsUntil])
+  @@index([userId, withdrawalMeatUntil])
+  @@index([userId, vetName])
+  @@index([bulkGroupId])
+  @@map("health_records")
+}
+
+/// Uploaded files (photos of papers, PDFs). Several rows may point at the same stored file
+/// (bulk vaccination); the file is deleted only when the last row using it is gone.
+model Document {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @map("user_id")
+  cowId          Int?      @map("cow_id")
+  flockId        Int?      @map("flock_id")
+  healthRecordId Int?      @map("health_record_id")
+  title          String    @db.VarChar(160)
+  docType        DocType   @default(OTHER) @map("doc_type")
+  docDate        DateTime? @map("doc_date") @db.Date
+  notes          String?   @db.VarChar(1000)
+  originalName   String    @map("original_name") @db.VarChar(255)
+  mime           String    @db.VarChar(100)
+  sizeBytes      Int       @map("size_bytes")
+  path           String    @db.VarChar(255)
+  thumbPath      String?   @map("thumb_path") @db.VarChar(255)
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow          Cow?          @relation(fields: [cowId], references: [id], onDelete: Cascade)
+  flock        Flock?        @relation(fields: [flockId], references: [id], onDelete: Cascade)
+  healthRecord HealthRecord? @relation(fields: [healthRecordId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cowId, createdAt])
+  @@index([userId, flockId, createdAt])
+  @@index([userId, healthRecordId])
+  @@index([userId, path])
+  @@map("documents")
 }

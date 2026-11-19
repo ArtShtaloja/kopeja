@@ -172,7 +172,13 @@ function CowForm({ cow }: { cow?: CowDetail }) {
       >
         <FormSection title="Të dhënat bazë">
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Numri i vathës" htmlFor="earTag" required error={errors.earTag?.message}>
+            <FormField
+              label="Numri i vathës"
+              htmlFor="earTag"
+              required
+              error={errors.earTag?.message}
+              hint={cow?.earTagIsTemporary ? 'Vathë e përkohshme. Shkruani vathën e vërtetë kur ta merrni.' : undefined}
+            >
               <Input
                 id="earTag"
                 autoCapitalize="characters"

@@ -1,5 +1,8 @@
 import type {
   AnimalStatus,
+  DocType,
+  HealthKind,
+  WithdrawalProduct,
   CowCategory,
   CowEventType,
   CowPurpose,
@@ -88,3 +91,29 @@ export const STATUS_FILTER_LABELS = {
 export function toOptions<T extends string>(labels: Record<T, string>): { value: T; label: string }[] {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 }
+
+export const HEALTH_KIND_LABELS: Record<HealthKind, string> = {
+  VACCINATION: 'Vaksinë',
+  TREATMENT: 'Trajtim',
+  VET_VISIT: 'Vizitë te veterineri',
+};
+
+export const HEALTH_KIND_LABELS_PLURAL: Record<HealthKind, string> = {
+  VACCINATION: 'Vaksina',
+  TREATMENT: 'Trajtime',
+  VET_VISIT: 'Vizita te veterineri',
+};
+
+export const DOC_TYPE_LABELS: Record<DocType, string> = {
+  PASSPORT: 'Pasaportë',
+  REGISTRATION: 'Regjistrim',
+  PURCHASE: 'Dokumente blerjeje',
+  HEALTH: 'Dokument shëndetësor',
+  OTHER: 'Tjetër',
+};
+
+export const WITHDRAWAL_LABELS: Record<WithdrawalProduct, string> = {
+  MILK: 'qumështin',
+  EGGS: 'vezët',
+  MEAT: 'mishin',
+};

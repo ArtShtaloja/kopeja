@@ -1,9 +1,12 @@
 import { PageHeader } from '@/components/shared/PageHeader';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { BackupCard } from './BackupCard';
 import { BreedsCard } from './BreedsCard';
 import { FarmProfileCard } from './FarmProfileCard';
+import { FeedTypesCard } from './FeedTypesCard';
 import { LocationsCard } from './LocationsCard';
 import { PasswordCard } from './PasswordCard';
+import { VaccineTemplatesCard } from './VaccineTemplatesCard';
 
 export default function SettingsPage() {
   usePageTitle('Cilësimet');
@@ -14,7 +17,10 @@ export default function SettingsPage() {
         <FarmProfileCard />
         <LocationsCard />
         <BreedsCard />
+        <VaccineTemplatesCard />
+        <FeedTypesCard />
         <PasswordCard />
+        <BackupCard />
       </div>
     </>
   );

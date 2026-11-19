@@ -66,3 +66,26 @@ export const CHICKEN_BREEDS = [
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const MAX_PHOTOS_PER_COW = 12;
+
+export const FLOCK_EVENT_TYPES = ['REGISTERED', 'UPDATED', 'COUNT_CHANGED', 'ARCHIVED', 'RESTORED', 'PHOTO_CHANGED'] as const;
+export type FlockEventType = (typeof FLOCK_EVENT_TYPES)[number];
+
+/** Prefix of generated placeholder ear tags, e.g. PËRK-0001 ("përkohshme" = temporary). */
+export const TEMP_TAG_PREFIX = 'PËRK-';
+
+/** How a female cow's breeding state is shown (computed from her breeding events and today's date). */
+export const BREEDING_DISPLAY_STATUSES = ['PREGNANT', 'INSEMINATED', 'NOT_PREGNANT', 'IN_HEAT', 'DRY'] as const;
+export type BreedingDisplayStatus = (typeof BREEDING_DISPLAY_STATUSES)[number];
+
+export const HEALTH_KINDS = ['VACCINATION', 'TREATMENT', 'VET_VISIT'] as const;
+export type HealthKind = (typeof HEALTH_KINDS)[number];
+
+export const DOC_TYPES = ['PASSPORT', 'REGISTRATION', 'PURCHASE', 'HEALTH', 'OTHER'] as const;
+export type DocType = (typeof DOC_TYPES)[number];
+
+/** Products a withdrawal period (karenca) applies to. Cows: milk + meat. Flocks: eggs + meat. */
+export const WITHDRAWAL_PRODUCTS = ['MILK', 'EGGS', 'MEAT'] as const;
+export type WithdrawalProduct = (typeof WITHDRAWAL_PRODUCTS)[number];
+
+export const BULK_MODES = ['IDS', 'CATEGORY', 'LOCATION'] as const;
+export type BulkMode = (typeof BULK_MODES)[number];

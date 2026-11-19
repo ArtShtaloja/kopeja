@@ -5,6 +5,7 @@ import type {
   CowListItem,
   DashboardDTO,
   FlockDTO,
+  FlockEventDTO,
   ListsDTO,
   MortalityDTO,
   Paged,
@@ -24,6 +25,7 @@ export const keys = {
   flockList: (p: Params) => ['flocks', 'list', p] as const,
   flock: (id: number) => ['flocks', 'detail', id] as const,
   mortality: (id: number) => ['flocks', 'mortality', id] as const,
+  flockEvents: (id: number) => ['flocks', 'events', id] as const,
   locations: ['settings', 'locations'] as const,
   breeds: ['settings', 'breeds'] as const,
 };
@@ -71,6 +73,14 @@ export function useFlockList(params: Params) {
 
 export function useFlock(id: number) {
   return useQuery({ queryKey: keys.flock(id), queryFn: () => api.get<FlockDTO>(`/flocks/${id}`) });
+}
+
+/** Timeline of a flock (registration, edits, archive, mortality, ...). */
+export function useFlockEvents(flockId: number) {
+  return useQuery({
+    queryKey: keys.flockEvents(flockId),
+    queryFn: () => api.get<FlockEventDTO[]>(`/flocks/${flockId}/events`),
+  });
 }
 
 export function useMortality(flockId: number) {
