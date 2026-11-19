@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vite/
+*.tsbuildinfo
+
+# User uploads are private data – never commit them
+server/uploads/*
+!server/uploads/.gitkeep

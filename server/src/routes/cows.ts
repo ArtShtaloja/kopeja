@@ -1,0 +1,477 @@
+import { Router } from 'express';
+import { Prisma } from '@prisma/client';
+import {
+  MAX_PHOTOS_PER_COW,
+  cowFormSchema,
+  cowListQuerySchema,
+  cowLookupQuerySchema,
+  cowStatusSchema,
+  parseMoney,
+  type CowDetail,
+  type CowEventDTO,
+  type CowListItem,
+  type CowLookupItem,
+  type CowPhotoDTO,
+  type CowFormValues,
+} from '@kopeja/shared';
+import { prisma } from '../db';
+import { AppError, paged, paramId, uid } from '../lib/http';
+import { dateIn, dateOut, moneyOut, textIn, todayDate } from '../lib/serialize';
+import { removeStored, storeImage, upload } from '../lib/files';
+
+export const cowsRouter = Router();
+
+const detailInclude = {
+  location: { select: { id: true, name: true } },
+  mother: { select: { id: true, earTag: true, name: true } },
+  father: { select: { id: true, earTag: true, name: true } },
+  photos: { select: { id: true, sortOrder: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+} satisfies Prisma.CowInclude;
+type CowWithDetail = Prisma.CowGetPayload<{ include: typeof detailInclude }>;
+
+function toDetail(c: CowWithDetail): CowDetail {
+  return {
+    id: c.id,
+    earTag: c.earTag,
+    name: c.name,
+    category: c.category,
+    sex: c.sex,
+    breed: c.breed,
+    dateOfBirth: dateOut(c.dateOfBirth),
+    colorMarkings: c.colorMarkings,
+    purpose: c.purpose,
+    locationId: c.locationId,
+    locationName: c.location?.name ?? null,
+    origin: c.origin,
+    purchaseDate: dateOut(c.purchaseDate),
+    seller: c.seller,
+    purchasePrice: moneyOut(c.purchasePrice),
+    mother: c.mother,
+    motherEarTag: c.motherEarTag,
+    father: c.father,
+    fatherEarTag: c.fatherEarTag,
+    registrationNumber: c.registrationNumber,
+    notes: c.notes,
+    status: c.status,
+    statusDate: dateOut(c.statusDate),
+    statusReason: c.statusReason,
+    salePrice: moneyOut(c.salePrice),
+    photos: c.photos as CowPhotoDTO[],
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+  };
+}
+
+async function loadDetail(userId: number, id: number): Promise<CowWithDetail> {
+  const cow = await prisma.cow.findFirst({ where: { id, userId }, include: detailInclude });
+  if (!cow) throw new AppError(404, 'Lopa nuk u gjet.');
+  return cow;
+}
+
+// ---------------------------------------------------------------- list
+
+cowsRouter.get('/', async (req, res) => {
+  const userId = uid(req);
+  const q = cowListQuerySchema.parse(req.query);
+
+  const where: Prisma.CowWhereInput = { userId };
+  if (q.q) where.OR = [{ earTag: { contains: q.q } }, { name: { contains: q.q } }];
+  if (q.category) where.category = q.category;
+  if (q.sex) where.sex = q.sex;
+  if (q.breed) where.breed = q.breed;
+  if (q.locationId) where.locationId = q.locationId;
+  if (q.status === 'ACTIVE') where.status = 'ACTIVE';
+  else if (q.status === 'ARCHIVE') where.status = { not: 'ACTIVE' };
+  else if (q.status !== 'ALL') where.status = q.status;
+
+  const dir = q.order;
+  let primary: Prisma.CowOrderByWithRelationInput;
+  switch (q.sort) {
+    case 'name':
+      primary = { name: dir };
+      break;
+    case 'category':
+      primary = { category: dir };
+      break;
+    case 'status':
+      primary = { status: dir };
+      break;
+    case 'createdAt':
+      primary = { createdAt: dir };
+      break;
+    case 'age':
+      // youngest first when ascending => latest birth date first
+      primary = { dateOfBirth: dir === 'asc' ? 'desc' : 'asc' };
+      break;
+    default:
+      primary = { earTag: dir };
+  }
+
+  const [total, rows] = await prisma.$transaction([
+    prisma.cow.count({ where }),
+    prisma.cow.findMany({
+      where,
+      orderBy: [primary, { id: 'asc' }],
+      skip: (q.page - 1) * q.pageSize,
+      take: q.pageSize,
+      select: {
+        id: true,
+        earTag: true,
+        name: true,
+        category: true,
+        sex: true,
+        breed: true,
+        dateOfBirth: true,
+        status: true,
+        purpose: true,
+        location: { select: { name: true } },
+        photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 1 },
+      },
+    }),
+  ]);
+
+  const items: CowListItem[] = rows.map((c) => ({
+    id: c.id,
+    earTag: c.earTag,
+    name: c.name,
+    category: c.category,
+    sex: c.sex,
+    breed: c.breed,
+    dateOfBirth: dateOut(c.dateOfBirth),
+    status: c.status,
+    purpose: c.purpose,
+    locationName: c.location?.name ?? null,
+    mainPhotoId: c.photos[0]?.id ?? null,
+  }));
+  res.json(paged(items, total, q.page, q.pageSize));
+});
+
+// Used by the mother/father pickers in the cow form.
+cowsRouter.get('/lookup', async (req, res) => {
+  const userId = uid(req);
+  const q = cowLookupQuerySchema.parse(req.query);
+  const where: Prisma.CowWhereInput = { userId };
+  if (q.q) where.OR = [{ earTag: { contains: q.q } }, { name: { contains: q.q } }];
+  if (q.sex) where.sex = q.sex;
+  if (q.excludeId) where.id = { not: q.excludeId };
+  const rows = await prisma.cow.findMany({
+    where,
+    orderBy: [{ status: 'asc' }, { earTag: 'asc' }],
+    take: 20,
+    select: { id: true, earTag: true, name: true, category: true },
+  });
+  const items: CowLookupItem[] = rows;
+  res.json(items);
+});
+
+// ---------------------------------------------------------------- write helpers
+
+type CowData = Omit<Prisma.CowUncheckedCreateInput, 'userId'>;
+
+function buildData(input: CowFormValues): CowData {
+  const bought = input.origin === 'BOUGHT';
+  const active = input.status === 'ACTIVE';
+  return {
+    earTag: input.earTag,
+    name: textIn(input.name),
+    category: input.category,
+    sex: input.sex,
+    breed: textIn(input.breed),
+    dateOfBirth: dateIn(input.dateOfBirth),
+    colorMarkings: textIn(input.colorMarkings),
+    purpose: input.purpose,
+    locationId: input.locationId,
+    origin: input.origin,
+    purchaseDate: bought ? dateIn(input.purchaseDate) : null,
+    seller: bought ? textIn(input.seller) : null,
+    purchasePrice: bought ? parseMoney(input.purchasePrice) : null,
+    motherId: input.motherId,
+    motherEarTag: input.motherId ? null : textIn(input.motherEarTag),
+    fatherId: input.fatherId,
+    fatherEarTag: input.fatherId ? null : textIn(input.fatherEarTag),
+    registrationNumber: textIn(input.registrationNumber),
+    notes: textIn(input.notes),
+    status: input.status,
+    statusDate: active ? null : dateIn(input.statusDate),
+    statusReason: active ? null : textIn(input.statusReason),
+    salePrice: input.status === 'SOLD' ? parseMoney(input.salePrice) : null,
+  };
+}
+
+/** Makes sure the chosen location and parents belong to this user; returns the location name. */
+async function validateRefs(userId: number, input: CowFormValues, selfId?: number) {
+  let locationName: string | null = null;
+  if (input.locationId) {
+    const loc = await prisma.location.findFirst({ where: { id: input.locationId, userId } });
+    if (!loc) throw new AppError(400, 'Vendndodhja nuk u gjet.', { locationId: 'Zgjidhni një vendndodhje të vlefshme' });
+    locationName = loc.name;
+  }
+  for (const [key, id] of [
+    ['motherId', input.motherId],
+    ['fatherId', input.fatherId],
+  ] as const) {
+    if (!id) continue;
+    if (selfId && id === selfId) {
+      throw new AppError(400, 'Kafsha nuk mund të jetë prind i vetvetes.', { [key]: 'Zgjidhni një kafshë tjetër' });
+    }
+    const parent = await prisma.cow.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!parent) throw new AppError(400, 'Prindi nuk u gjet.', { [key]: 'Zgjidhni një kafshë të vlefshme' });
+  }
+  return { locationName };
+}
+
+async function assertEarTagFree(userId: number, earTag: string, exceptId?: number) {
+  const clash = await prisma.cow.findFirst({
+    where: { userId, earTag, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new AppError(409, 'Ky numër vathe ekziston tashmë.', { earTag: 'Ky numër vathe ekziston tashmë' });
+  }
+}
+
+type EventInput = Prisma.CowEventCreateManyInput;
+function event(userId: number, cowId: number, type: string, eventDate: Date, data?: Prisma.InputJsonObject): EventInput {
+  return { userId, cowId, type, eventDate, data };
+}
+
+/** Values compared to find out which plain fields changed during an edit. */
+const TRACKED_FIELDS = [
+  'earTag',
+  'name',
+  'sex',
+  'breed',
+  'dateOfBirth',
+  'colorMarkings',
+  'purpose',
+  'origin',
+  'purchaseDate',
+  'seller',
+  'purchasePrice',
+  'motherId',
+  'motherEarTag',
+  'fatherId',
+  'fatherEarTag',
+  'registrationNumber',
+  'notes',
+] as const;
+
+function comparable(v: unknown): string | number | null {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'object' && typeof (v as { toNumber?: unknown }).toNumber === 'function') {
+    return (v as { toNumber(): number }).toNumber();
+  }
+  return v as string | number;
+}
+
+function statusEvent(
+  userId: number,
+  cowId: number,
+  from: string | null,
+  data: Pick<CowData, 'status' | 'statusDate' | 'statusReason' | 'salePrice'>,
+): EventInput {
+  const price = data.salePrice === null || data.salePrice === undefined ? null : Number(data.salePrice);
+  return event(userId, cowId, 'STATUS_CHANGED', (data.statusDate as Date | null) ?? todayDate(), {
+    from,
+    to: data.status as string,
+    reason: data.statusReason ?? null,
+    price,
+  });
+}
+
+// ---------------------------------------------------------------- create / read / update
+
+cowsRouter.post('/', async (req, res) => {
+  const userId = uid(req);
+  const input = cowFormSchema.parse(req.body);
+  await validateRefs(userId, input);
+  await assertEarTagFree(userId, input.earTag);
+  const data = buildData(input);
+
+  const cow = await prisma.$transaction(async (tx) => {
+    const created = await tx.cow.create({ data: { ...data, userId } });
+    const events: EventInput[] = [event(userId, created.id, 'REGISTERED', todayDate())];
+    if (data.status !== 'ACTIVE') events.push(statusEvent(userId, created.id, null, data));
+    await tx.cowEvent.createMany({ data: events });
+    return created;
+  });
+
+  res.status(201).json(toDetail(await loadDetail(userId, cow.id)));
+});
+
+cowsRouter.get('/:id', async (req, res) => {
+  res.json(toDetail(await loadDetail(uid(req), paramId(req))));
+});
+
+cowsRouter.put('/:id', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const input = cowFormSchema.parse(req.body);
+  const old = await prisma.cow.findFirst({
+    where: { id, userId },
+    include: { location: { select: { name: true } } },
+  });
+  if (!old) throw new AppError(404, 'Lopa nuk u gjet.');
+
+  const { locationName } = await validateRefs(userId, input, id);
+  if (input.earTag !== old.earTag) await assertEarTagFree(userId, input.earTag, id);
+  const data = buildData(input);
+
+  const events: EventInput[] = [];
+  const changed = TRACKED_FIELDS.filter(
+    (f) => comparable((old as Record<string, unknown>)[f]) !== comparable((data as Record<string, unknown>)[f]),
+  );
+  if (changed.length) events.push(event(userId, id, 'UPDATED', todayDate(), { fields: [...changed] }));
+  if (old.locationId !== data.locationId) {
+    events.push(
+      event(userId, id, 'LOCATION_CHANGED', todayDate(), {
+        from: old.location?.name ?? null,
+        to: locationName,
+      }),
+    );
+  }
+  if (old.category !== data.category) {
+    events.push(event(userId, id, 'CATEGORY_CHANGED', todayDate(), { from: old.category, to: data.category }));
+  }
+  if (old.status !== data.status) events.push(statusEvent(userId, id, old.status, data));
+
+  await prisma.$transaction([
+    prisma.cow.update({ where: { id }, data }),
+    ...(events.length ? [prisma.cowEvent.createMany({ data: events })] : []),
+  ]);
+
+  res.json(toDetail(await loadDetail(userId, id)));
+});
+
+/** Quick status change from the profile page (sold / dead / slaughtered / back to active). */
+cowsRouter.post('/:id/status', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const input = cowStatusSchema.parse(req.body);
+  const old = await prisma.cow.findFirst({ where: { id, userId } });
+  if (!old) throw new AppError(404, 'Lopa nuk u gjet.');
+
+  const active = input.status === 'ACTIVE';
+  const patch = {
+    status: input.status,
+    statusDate: active ? null : dateIn(input.statusDate),
+    statusReason: active ? null : textIn(input.statusReason),
+    salePrice: input.status === 'SOLD' ? parseMoney(input.salePrice) : null,
+  };
+
+  await prisma.$transaction([
+    prisma.cow.update({ where: { id }, data: patch }),
+    ...(old.status !== input.status ? [prisma.cowEvent.create({ data: statusEvent(userId, id, old.status, patch) })] : []),
+  ]);
+  res.json(toDetail(await loadDetail(userId, id)));
+});
+
+// ---------------------------------------------------------------- timeline
+
+cowsRouter.get('/:id/events', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const cow = await prisma.cow.findFirst({
+    where: { id, userId },
+    select: { dateOfBirth: true, origin: true, purchaseDate: true, seller: true, purchasePrice: true },
+  });
+  if (!cow) throw new AppError(404, 'Lopa nuk u gjet.');
+  const stored = await prisma.cowEvent.findMany({
+    where: { cowId: id, userId },
+    orderBy: [{ eventDate: 'desc' }, { id: 'desc' }],
+  });
+
+  const items: (CowEventDTO & { sortKey: number })[] = stored.map((e) => ({
+    id: `e${e.id}`,
+    type: e.type,
+    eventDate: dateOut(e.eventDate)!,
+    data: (e.data ?? {}) as Record<string, unknown>,
+    sortKey: e.eventDate.getTime() * 1000 + (e.id % 1000),
+  }));
+  // Birth and purchase are always derived from the current profile data.
+  if (cow.dateOfBirth) {
+    items.push({
+      id: 'birth',
+      type: 'BIRTH',
+      eventDate: dateOut(cow.dateOfBirth)!,
+      data: { origin: cow.origin },
+      sortKey: cow.dateOfBirth.getTime() * 1000,
+    });
+  }
+  if (cow.origin === 'BOUGHT' && cow.purchaseDate) {
+    items.push({
+      id: 'purchase',
+      type: 'PURCHASE',
+      eventDate: dateOut(cow.purchaseDate)!,
+      data: { seller: cow.seller, price: moneyOut(cow.purchasePrice) },
+      sortKey: cow.purchaseDate.getTime() * 1000,
+    });
+  }
+  items.sort((a, b) => b.sortKey - a.sortKey);
+  res.json(items.map(({ sortKey: _sortKey, ...rest }) => rest));
+});
+
+// ---------------------------------------------------------------- photos
+
+cowsRouter.post('/:id/photos', upload.array('photos', 10), async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const files = (req.files ?? []) as Express.Multer.File[];
+  if (!files.length) throw new AppError(400, 'Zgjidhni të paktën një foto.');
+
+  const cow = await prisma.cow.findFirst({
+    where: { id, userId },
+    select: { id: true, _count: { select: { photos: true } } },
+  });
+  if (!cow) throw new AppError(404, 'Lopa nuk u gjet.');
+  if (cow._count.photos + files.length > MAX_PHOTOS_PER_COW) {
+    throw new AppError(400, `Mund të ngarkoni deri në ${MAX_PHOTOS_PER_COW} foto për një lopë.`);
+  }
+
+  const last = await prisma.cowPhoto.aggregate({ where: { cowId: id, userId }, _max: { sortOrder: true } });
+  let order = (last._max.sortOrder ?? -1) + 1;
+
+  const stored = [];
+  try {
+    for (const f of files) stored.push(await storeImage(userId, 'cows', f.buffer));
+  } catch (err) {
+    await removeStored(...stored.flatMap((s) => [s.path, s.thumbPath]));
+    throw err;
+  }
+  await prisma.$transaction([
+    prisma.cowPhoto.createMany({
+      data: stored.map((s) => ({ userId, cowId: id, path: s.path, thumbPath: s.thumbPath, sortOrder: order++ })),
+    }),
+    prisma.cowEvent.create({ data: event(userId, id, 'PHOTO_ADDED', todayDate(), { count: stored.length }) }),
+  ]);
+  res.status(201).json(toDetail(await loadDetail(userId, id)));
+});
+
+cowsRouter.put('/:id/photos/:photoId/main', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const photoId = paramId(req, 'photoId');
+  const photos = await prisma.cowPhoto.findMany({
+    where: { cowId: id, userId },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  if (!photos.some((p) => p.id === photoId)) throw new AppError(404, 'Fotoja nuk u gjet.');
+  const ordered = [photoId, ...photos.map((p) => p.id).filter((p) => p !== photoId)];
+  await prisma.$transaction(
+    ordered.map((pid, index) => prisma.cowPhoto.update({ where: { id: pid }, data: { sortOrder: index } })),
+  );
+  res.json(toDetail(await loadDetail(userId, id)));
+});
+
+cowsRouter.delete('/:id/photos/:photoId', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const photoId = paramId(req, 'photoId');
+  const photo = await prisma.cowPhoto.findFirst({ where: { id: photoId, cowId: id, userId } });
+  if (!photo) throw new AppError(404, 'Fotoja nuk u gjet.');
+  await prisma.cowPhoto.delete({ where: { id: photoId } });
+  await removeStored(photo.path, photo.thumbPath);
+  res.json(toDetail(await loadDetail(userId, id)));
+});

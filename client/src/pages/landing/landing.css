@@ -1,0 +1,31 @@
+/* Landing-page-only motion. Everything here is disabled for reduced motion. */
+
+@keyframes kp-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kp-swing {
+  0% { transform: rotate(-10deg); }
+  35% { transform: rotate(6deg); }
+  65% { transform: rotate(-3deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.kp-rise {
+  animation: kp-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--kp-delay, 0ms);
+}
+
+.kp-swing {
+  transform-origin: 50% 0;
+  animation: kp-swing 1.6s ease-out both;
+  animation-delay: var(--kp-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-rise,
+  .kp-swing {
+    animation: none;
+  }
+}

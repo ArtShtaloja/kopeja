@@ -1,0 +1,243 @@
+// Kopeja database schema (MySQL 8). Every table except `users` carries a user_id.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum CowCategory {
+  COW
+  HEIFER
+  CALF
+  BULL
+}
+
+enum Sex {
+  FEMALE
+  MALE
+}
+
+enum CowPurpose {
+  MILK
+  MEAT
+  BOTH
+}
+
+enum FlockPurpose {
+  EGGS
+  MEAT
+  BOTH
+}
+
+enum Origin {
+  BORN_ON_FARM
+  BOUGHT
+}
+
+enum AnimalStatus {
+  ACTIVE
+  SOLD
+  DEAD
+  SLAUGHTERED
+}
+
+enum FlockStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum Species {
+  COW
+  CHICKEN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(190)
+  passwordHash String   @map("password_hash") @db.VarChar(100)
+  ownerName    String   @default("") @map("owner_name") @db.VarChar(120)
+  farmName     String   @default("") @map("farm_name") @db.VarChar(120)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  sessions       Session[]
+  locations      Location[]
+  customBreeds   CustomBreed[]
+  cows           Cow[]
+  cowPhotos      CowPhoto[]
+  cowEvents      CowEvent[]
+  flocks         Flock[]
+  flockMortality FlockMortality[]
+
+  @@map("users")
+}
+
+model Session {
+  sid       String   @id @db.VarChar(128)
+  userId    Int?     @map("user_id")
+  data      String   @db.Text
+  expiresAt DateTime @map("expires_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Stalls and coops share one list of places on the farm.
+model Location {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cows   Cow[]
+  flocks Flock[]
+
+  @@unique([userId, name])
+  @@map("locations")
+}
+
+model CustomBreed {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  species   Species
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, species, name])
+  @@map("custom_breeds")
+}
+
+model Cow {
+  id                 Int          @id @default(autoincrement())
+  userId             Int          @map("user_id")
+  earTag             String       @map("ear_tag") @db.VarChar(40)
+  name               String?      @db.VarChar(80)
+  category           CowCategory
+  sex                Sex
+  breed              String?      @db.VarChar(80)
+  dateOfBirth        DateTime?    @map("date_of_birth") @db.Date
+  colorMarkings      String?      @map("color_markings") @db.VarChar(200)
+  purpose            CowPurpose   @default(MILK)
+  locationId         Int?         @map("location_id")
+  origin             Origin       @default(BORN_ON_FARM)
+  purchaseDate       DateTime?    @map("purchase_date") @db.Date
+  seller             String?      @db.VarChar(120)
+  purchasePrice      Decimal?     @map("purchase_price") @db.Decimal(10, 2)
+  motherId           Int?         @map("mother_id")
+  motherEarTag       String?      @map("mother_ear_tag") @db.VarChar(40)
+  fatherId           Int?         @map("father_id")
+  fatherEarTag       String?      @map("father_ear_tag") @db.VarChar(40)
+  registrationNumber String?      @map("registration_number") @db.VarChar(60)
+  notes              String?      @db.Text
+  status             AnimalStatus @default(ACTIVE)
+  statusDate         DateTime?    @map("status_date") @db.Date
+  statusReason       String?      @map("status_reason") @db.VarChar(300)
+  salePrice          Decimal?     @map("sale_price") @db.Decimal(10, 2)
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  mother   Cow?       @relation("Mother", fields: [motherId], references: [id], onDelete: SetNull)
+  father   Cow?       @relation("Father", fields: [fatherId], references: [id], onDelete: SetNull)
+  motherOf Cow[]      @relation("Mother")
+  fatherOf Cow[]      @relation("Father")
+  photos   CowPhoto[]
+  events   CowEvent[]
+
+  @@unique([userId, earTag])
+  @@index([userId, status])
+  @@index([userId, category])
+  @@index([userId, name])
+  @@index([userId, locationId])
+  @@index([userId, breed])
+  @@index([userId, createdAt])
+  @@map("cows")
+}
+
+model CowPhoto {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  cowId     Int      @map("cow_id")
+  path      String   @db.VarChar(255)
+  thumbPath String   @map("thumb_path") @db.VarChar(255)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow  Cow  @relation(fields: [cowId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cowId, sortOrder])
+  @@map("cow_photos")
+}
+
+/// Timeline ("Historia") of everything that happened to a cow.
+/// `type` is a free string so later steps (vaccines, calving...) can add types without migrations.
+model CowEvent {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  cowId     Int      @map("cow_id")
+  type      String   @db.VarChar(40)
+  eventDate DateTime @map("event_date") @db.Date
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow  Cow  @relation(fields: [cowId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cowId, eventDate])
+  @@map("cow_events")
+}
+
+model Flock {
+  id            Int          @id @default(autoincrement())
+  userId        Int          @map("user_id")
+  name          String       @db.VarChar(80)
+  breed         String?      @db.VarChar(80)
+  purpose       FlockPurpose @default(EGGS)
+  acquiredDate  DateTime?    @map("acquired_date") @db.Date
+  startingCount Int          @map("starting_count")
+  currentCount  Int          @map("current_count")
+  locationId    Int?         @map("location_id")
+  photoPath     String?      @map("photo_path") @db.VarChar(255)
+  thumbPath     String?      @map("thumb_path") @db.VarChar(255)
+  notes         String?      @db.Text
+  status        FlockStatus  @default(ACTIVE)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location  Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  mortality FlockMortality[]
+
+  @@index([userId, status])
+  @@index([userId, name])
+  @@index([userId, createdAt])
+  @@map("flocks")
+}
+
+model FlockMortality {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  flockId   Int      @map("flock_id")
+  date      DateTime @db.Date
+  count     Int
+  cause     String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flock Flock @relation(fields: [flockId], references: [id], onDelete: Cascade)
+
+  @@index([userId, flockId, date])
+  @@map("flock_mortality")
+}
