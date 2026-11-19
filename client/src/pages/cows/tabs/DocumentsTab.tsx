@@ -1,8 +1,6 @@
-import { FileText } from 'lucide-react';
 import type { CowDetail } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function DocumentsTab({ cow: _cow }: { cow: CowDetail }) {
-  return <ComingSoon icon={FileText} title="Dokumentet" description="Dokumentet dhe skedarët." />;
+export function DocumentsTab({ cow }: { cow: CowDetail }) {
+  return <DocumentsPanel kind="cow" id={cow.id} active={cow.status === 'ACTIVE'} />;
 }

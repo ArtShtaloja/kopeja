@@ -1,8 +1,16 @@
-import { HeartPulse } from 'lucide-react';
 import type { CowDetail } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { AnimalHealthTab } from '@/pages/health/AnimalHealthTab';
+import type { WithdrawalEntry } from '@/pages/health/healthUtils';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function HealthTab({ cow: _cow }: { cow: CowDetail }) {
-  return <ComingSoon icon={HeartPulse} title="Shëndeti" description="Vaksinat, trajtimet dhe vizitat te veterineri." />;
+/** Vaccines, treatments and vet visits of a cow, with the milk / meat withdrawal warning. */
+export function HealthTab({ cow }: { cow: CowDetail }) {
+  const withdrawals: WithdrawalEntry[] = [];
+  if (cow.withdrawalMilkUntil) withdrawals.push({ product: 'MILK', until: cow.withdrawalMilkUntil });
+  if (cow.withdrawalMeatUntil) withdrawals.push({ product: 'MEAT', until: cow.withdrawalMeatUntil });
+  return (
+    <AnimalHealthTab
+      animal={{ kind: 'cow', id: cow.id, label: cow.name ? `${cow.name} · ${cow.earTag}` : cow.earTag }}
+      withdrawals={withdrawals}
+    />
+  );
 }

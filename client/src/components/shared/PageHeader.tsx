@@ -15,7 +15,7 @@ export function PageHeader({ title, description, actions, back }: Props) {
       {back && (
         <Link
           to={back.to}
-          className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-my-1 mb-1 inline-flex min-h-11 items-center gap-1 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronLeft className="size-4" />
           {back.label}

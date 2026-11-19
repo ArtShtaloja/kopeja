@@ -1,4 +1,5 @@
 import { CircleAlert } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from './EmptyState';
 
@@ -7,16 +8,16 @@ interface Props {
   onRetry?: () => void;
 }
 
-export function ErrorState({ message = 'Të dhënat nuk u ngarkuan.', onRetry }: Props) {
+export function ErrorState({ message = sq.common.states.loadFailed, onRetry }: Props) {
   return (
     <EmptyState
       icon={CircleAlert}
-      title="Ndodhi një gabim"
+      title={sq.common.states.errorTitle}
       description={message}
       action={
         onRetry && (
           <Button variant="outline" onClick={onRetry}>
-            Provo përsëri
+            {sq.common.actions.retry}
           </Button>
         )
       }

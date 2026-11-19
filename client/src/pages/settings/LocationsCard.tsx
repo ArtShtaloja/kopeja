@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { locationSchema, type LocationDTO, type LocationValues } from '@kopeja/shared';
+import { locationSchema, sq, type LocationDTO, type LocationValues } from '@kopeja/shared';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { FormField } from '@/components/shared/FormField';
@@ -17,11 +17,13 @@ import { applyServerErrors, errorMessage } from '@/lib/forms';
 import { keys } from '@/lib/queries';
 import { SettingsCard } from './SettingsCard';
 
+const t = sq.settings.locations;
+
 function usage(l: LocationDTO): string {
   const parts: string[] = [];
-  if (l.cowCount > 0) parts.push(`${l.cowCount} lopë`);
-  if (l.flockCount > 0) parts.push(`${l.flockCount} ${l.flockCount === 1 ? 'tufë' : 'tufa'}`);
-  return parts.length ? parts.join(', ') : 'E lirë';
+  if (l.cowCount > 0) parts.push(t.usage.cows(l.cowCount));
+  if (l.flockCount > 0) parts.push(t.usage.flocks(l.flockCount));
+  return parts.length ? parts.join(', ') : t.usage.free;
 }
 
 function useRefreshLocations() {
@@ -42,7 +44,7 @@ function AddLocationForm() {
     onSuccess: (loc) => {
       reset({ name: '' });
       refresh();
-      toast.success(`"${loc.name}" u shtua.`);
+      toast.success(t.added(loc.name));
     },
     onError: (err) => {
       if (!applyServerErrors(err, setError)) toast.error(errorMessage(err));
@@ -51,17 +53,17 @@ function AddLocationForm() {
 
   return (
     <form onSubmit={handleSubmit((v) => add.mutate(v))} noValidate className="mb-4">
-      <FormField label="Shto vendndodhje të re" htmlFor="newLocation" error={formState.errors.name?.message}>
+      <FormField label={t.addLabel} htmlFor="newLocation" error={formState.errors.name?.message}>
         <div className="flex gap-2">
           <Input
             id="newLocation"
-            placeholder="p.sh. Stalla 3 ose Kokoshnjarja 2"
+            placeholder={t.addPlaceholder}
             autoComplete="off"
             aria-invalid={!!formState.errors.name}
             {...register('name')}
           />
           <Button type="submit" size="lg" disabled={add.isPending} className="shrink-0">
-            {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Shto
+            {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} {sq.common.actions.add}
           </Button>
         </div>
       </FormField>
@@ -81,7 +83,7 @@ function RenameDialog({ location, onClose }: { location: LocationDTO | null; onC
     mutationFn: (v: LocationValues) => api.put(`/settings/locations/${location!.id}`, v),
     onSuccess: () => {
       refresh();
-      toast.success('Emri u ndryshua.');
+      toast.success(t.rename.done);
       onClose();
     },
     onError: (err) => {
@@ -93,20 +95,20 @@ function RenameDialog({ location, onClose }: { location: LocationDTO | null; onC
     <Dialog open={!!location} onOpenChange={(o) => !o && !rename.isPending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl">Ndrysho emrin</DialogTitle>
-          <DialogDescription>Kafshët dhe tufat që janë këtu do të mbeten në të njëjtin vend, me emrin e ri.</DialogDescription>
+          <DialogTitle className="font-heading text-xl">{t.rename.title}</DialogTitle>
+          <DialogDescription>{t.rename.description}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit((v) => rename.mutate(v))} noValidate className="space-y-4">
-          <FormField label="Emri" htmlFor="renameLocation" required error={formState.errors.name?.message}>
+          <FormField label={t.rename.label} htmlFor="renameLocation" required error={formState.errors.name?.message}>
             <Input id="renameLocation" autoComplete="off" aria-invalid={!!formState.errors.name} {...register('name')} />
           </FormField>
           <DialogFooter>
             <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={rename.isPending}>
-              Anulo
+              {sq.common.actions.cancel}
             </Button>
             <Button type="submit" size="lg" disabled={rename.isPending}>
               {rename.isPending && <Loader2 className="animate-spin" />}
-              Ruaj
+              {sq.common.actions.save}
             </Button>
           </DialogFooter>
         </form>
@@ -125,7 +127,7 @@ export function LocationsCard() {
     mutationFn: (l: LocationDTO) => api.delete(`/settings/locations/${l.id}`),
     onSuccess: () => {
       refresh();
-      toast.success('Vendndodhja u fshi.');
+      toast.success(t.remove.done);
       setDeleting(null);
     },
     onError: (err) => {
@@ -138,7 +140,7 @@ export function LocationsCard() {
     const used = l.cowCount + l.flockCount;
     if (used > 0) {
       // Same rule as the server: a place that still has animals cannot be removed.
-      toast.error(`"${l.name}" përdoret nga ${used} kafshë/tufa. Zhvendosini ato më parë, pastaj fshijeni.`);
+      toast.error(t.remove.inUse(l.name, used));
       return;
     }
     setDeleting(l);
@@ -147,8 +149,8 @@ export function LocationsCard() {
   return (
     <SettingsCard
       icon={MapPin}
-      title="Vendndodhjet"
-      description="Stallat dhe kokoshnjaret e fermës. I zgjidhni kur shtoni një lopë ose një tufë."
+      title={t.title}
+      description={t.description}
     >
       <AddLocationForm />
 
@@ -159,10 +161,10 @@ export function LocationsCard() {
           ))}
         </div>
       ) : list.isError ? (
-        <ErrorState message="Vendndodhjet nuk u ngarkuan." onRetry={() => void list.refetch()} />
+        <ErrorState message={t.loadFailed} onRetry={() => void list.refetch()} />
       ) : list.data.length === 0 ? (
         <p className="rounded-2xl border border-dashed bg-cream-100/60 p-5 text-center text-sm text-muted-foreground">
-          Ende nuk keni asnjë vendndodhje. Shtoni të parën më sipër, p.sh. "Stalla 1".
+          {t.empty}
         </p>
       ) : (
         <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border">
@@ -172,14 +174,14 @@ export function LocationsCard() {
                 <p className="truncate text-sm font-semibold text-forest-900">{l.name}</p>
                 <p className="text-xs text-muted-foreground">{usage(l)}</p>
               </div>
-              <Button variant="ghost" size="icon" aria-label={`Ndrysho emrin e "${l.name}"`} onClick={() => setRenaming(l)}>
+              <Button variant="ghost" size="icon" aria-label={t.rename.aria(l.name)} onClick={() => setRenaming(l)}>
                 <Pencil />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground hover:text-destructive"
-                aria-label={`Fshij "${l.name}"`}
+                aria-label={t.remove.aria(l.name)}
                 onClick={() => askDelete(l)}
               >
                 <Trash2 />
@@ -194,8 +196,8 @@ export function LocationsCard() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={deleting ? `Të fshihet "${deleting.name}"?` : 'Të fshihet vendndodhja?'}
-        description="Vendndodhja hiqet nga lista. Asnjë kafshë nuk preket, sepse nuk përdoret nga asnjë."
+        title={deleting ? t.remove.confirmTitle(deleting.name) : t.remove.confirmTitleFallback}
+        description={t.remove.confirmDescription}
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting)}
       />

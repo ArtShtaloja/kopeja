@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { BookX, CalendarX, FolderX } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { cn } from '@/lib/utils';
 import { Container } from './Container';
 import { Reveal } from './Reveal';
@@ -37,45 +38,33 @@ function Slip({ icon: Icon, title, text, scribble, className }: SlipProps) {
   );
 }
 
+const SLIP_ICONS = [BookX, CalendarX, FolderX] as const;
+const SLIP_CLASSES = ['-rotate-[1.2deg] lg:mr-12', 'rotate-[1deg] lg:ml-12', '-rotate-[0.8deg] lg:mr-6'] as const;
+
 export default function Problem() {
+  const t = sq.landing.problem;
   return (
     <section className="overflow-hidden bg-cream-200 py-20 sm:py-28">
       <Container className="grid gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div className="max-w-md lg:sticky lg:top-28 lg:self-start">
           <h2 className="text-4xl leading-[1.08] font-semibold text-balance text-forest-900 sm:text-5xl">
-            Fletorja e fermës nuk mjafton më
+            {t.title}
           </h2>
-          <p className="mt-5 text-lg leading-relaxed text-forest-900/75">
-            Sa më shumë kafshë, aq më shumë shënime. Në letër dhe në mendje ato nuk e mbajnë më hapin, dhe kjo ndodh në
-            shumë ferma.
-          </p>
-          <p className="mt-5 text-lg leading-relaxed font-medium text-forest-800">
-            Kopeja i bashkon të gjitha në një vend të rregullt dhe të sigurt.
-          </p>
+          <p className="mt-5 text-lg leading-relaxed text-forest-900/75">{t.intro}</p>
+          <p className="mt-5 text-lg leading-relaxed font-medium text-forest-800">{t.solution}</p>
         </div>
 
         <Reveal className="flex min-w-0 flex-col gap-8">
-          <Slip
-            icon={BookX}
-            title="Fletorja humbet ose lag"
-            text="Një shi, një faqe e grisur, një fletore e harruar në stallë, dhe shënimet e viteve nuk kthehen më."
-            scribble="Vatha 0412: pjelli kur? ..."
-            className="-rotate-[1.2deg] lg:mr-12"
-          />
-          <Slip
-            icon={CalendarX}
-            title="Data e vaksinës harrohet"
-            text="Me 30 lopë është e lehtë të harrosh cila duhet vaksinuar këtë javë. Vonesa e një vaksine kushton shtrenjtë."
-            scribble="Vaksina e dytë, data??"
-            className="rotate-[1deg] lg:ml-12"
-          />
-          <Slip
-            icon={FolderX}
-            title="Dokumentet janë kudo"
-            text="Pasaporta në një sirtar, receta e veterinerit në çantë, fotot në telefon. Kur duhen, nuk gjenden."
-            scribble="Pasaporta e Zanës, ku e kam lënë?"
-            className="-rotate-[0.8deg] lg:mr-6"
-          />
+          {t.slips.map((slip, i) => (
+            <Slip
+              key={slip.title}
+              icon={SLIP_ICONS[i]!}
+              title={slip.title}
+              text={slip.text}
+              scribble={slip.scribble}
+              className={SLIP_CLASSES[i]}
+            />
+          ))}
         </Reveal>
       </Container>
     </section>

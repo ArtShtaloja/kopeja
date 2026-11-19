@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { sq } from '@kopeja/shared';
 import Benefits from './Benefits';
 import ChickensSection from './ChickensSection';
 import Contact from './Contact';
@@ -16,7 +17,7 @@ import './landing.css';
 export default function LandingPage() {
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Kopeja – Menaxhimi i fermës për lopë dhe pula';
+    document.title = sq.landing.meta.title;
     return () => {
       document.title = previous;
     };

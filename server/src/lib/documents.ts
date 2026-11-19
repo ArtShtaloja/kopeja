@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { AppError } from './http';
 import { dateOut } from './serialize';
 import { decodeUploadName, removeStored, sniffFile, storeImage, storeRawFile } from './files';
+import { sq } from '@kopeja/shared';
 
 export interface StoredDocFile {
   path: string;
@@ -13,12 +14,10 @@ export interface StoredDocFile {
   originalName: string;
 }
 
-const BAD_DOC = 'Lejohen vetëm foto JPG, PNG, HEIC ose skedarë PDF.';
-
 /** Validates an uploaded JPG/PNG/HEIC/PDF and stores it (images become compressed JPG + thumbnail). */
 export async function storeDocumentFile(userId: number, file: Express.Multer.File): Promise<StoredDocFile> {
   const kind = sniffFile(file.buffer);
-  if (!kind) throw new AppError(400, BAD_DOC);
+  if (!kind) throw new AppError(400, sq.errors.files.badDocument);
   const name = decodeUploadName(file.originalname || 'dokument');
   if (kind === 'pdf') {
     const rel = await storeRawFile(userId, 'docs', file.buffer, 'pdf');
@@ -31,7 +30,7 @@ export async function storeDocumentFile(userId: number, file: Express.Multer.Fil
 }
 
 export function titleFromFile(originalName: string): string {
-  return originalName.replace(/\.[^.]+$/, '').slice(0, 160) || 'Dokument';
+  return originalName.replace(/\.[^.]+$/, '').slice(0, 160) || sq.common.defaults.document;
 }
 
 /**
@@ -62,7 +61,7 @@ export const documentInclude = {
 export type DocumentRow = Prisma.DocumentGetPayload<{ include: typeof documentInclude }>;
 
 function recordLabel(r: NonNullable<DocumentRow['healthRecord']>): string {
-  return r.kind === 'VACCINATION' ? (r.vaccineName ?? 'Vaksinë') : (r.diagnosis ?? r.medicine ?? 'Trajtim');
+  return r.kind === 'VACCINATION' ? (r.vaccineName ?? sq.common.defaults.vaccine) : (r.diagnosis ?? r.medicine ?? sq.common.defaults.treatment);
 }
 
 export function toDocumentDTO(d: DocumentRow): DocumentDTO {

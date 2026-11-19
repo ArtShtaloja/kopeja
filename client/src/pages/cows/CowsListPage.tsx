@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Printer, Search, SlidersHorizontal, Syringe, X } from 'lucide-react';
-import { COW_SORT_FIELDS, formatNumber, type CowSortField } from '@kopeja/shared';
+import { FileSpreadsheet, Loader2, Milk, Plus, Printer, Search, SlidersHorizontal, Syringe, X } from 'lucide-react';
+import { COW_SORT_FIELDS, formatNumber, sq, type CowSortField } from '@kopeja/shared';
 import { CowIcon } from '@/components/icons';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState';
@@ -24,31 +24,27 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { BulkVaccinationDialog } from '@/pages/health/BulkVaccinationDialog';
 import { keys, useCowList, useLists } from '@/lib/queries';
+import { MilkSections } from '@/pages/milk/MilkPage';
+import { useDownload } from '@/pages/settings/downloadFile';
+import { buildQuery } from '@/lib/api';
+import { toast } from 'sonner';
 import { CowFilters, type CowFilterValues } from './CowFilters';
 import { CowCards, CowTable } from './CowListItems';
 import { useCowSelection } from './useCowSelection';
 
 const PAGE_SIZE = 20;
 
-const SORT_OPTIONS: { value: string; label: string }[] = [
-  { value: 'earTag:asc', label: 'Numri i vathës (A → Z)' },
-  { value: 'earTag:desc', label: 'Numri i vathës (Z → A)' },
-  { value: 'name:asc', label: 'Emri (A → Z)' },
-  { value: 'name:desc', label: 'Emri (Z → A)' },
-  { value: 'age:asc', label: 'Mosha (më të rinjtë)' },
-  { value: 'age:desc', label: 'Mosha (më të vjetrit)' },
-  { value: 'category:asc', label: 'Kategoria' },
-  { value: 'createdAt:desc', label: 'Të shtuarat së fundmi' },
-];
+const SORT_OPTIONS = Object.entries(sq.cows.list.sortOptions).map(([value, label]) => ({ value, label }));
 
 export default function CowsListPage() {
-  usePageTitle('Lopët');
+  usePageTitle(sq.cows.list.title);
   const [sp, setSp] = useSearchParams();
   const lists = useLists();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const selection = useCowSelection();
   const [vaccinateOpen, setVaccinateOpen] = useState(false);
+  const excel = useDownload();
 
   const status = sp.get('status') ?? 'ACTIVE';
   const archive = status !== 'ACTIVE';
@@ -129,6 +125,21 @@ export default function CowsListPage() {
     setSp({}, { replace: true });
   }
 
+  /** Excel with exactly the animals the list shows (same search, filters and status). */
+  async function exportExcel() {
+    const url = `/api/reports/export.xlsx${buildQuery({
+      sheets: 'animals',
+      q: q || undefined,
+      category: category || undefined,
+      sex: sex || undefined,
+      breed: breed || undefined,
+      locationId: locationId || undefined,
+      status,
+    })}`;
+    const result = await excel.run(url, 'kopeja-lopet.xlsx', sq.reports.listExport.failed);
+    if (result) toast.success(sq.reports.listExport.success(result.fileName));
+  }
+
   function toggleSort(field: CowSortField) {
     if (sort === field) update({ order: order === 'asc' ? 'desc' : 'asc' }, true);
     else update({ sort: field, order: 'asc' });
@@ -140,26 +151,32 @@ export default function CowsListPage() {
   return (
     <>
       <PageHeader
-        title="Lopët"
+        title={sq.cows.list.title}
         description={
-          data
-            ? `${formatNumber(data.total)} ${archive ? 'lopë në arkivë' : 'lopë aktive'}`
-            : 'Të gjitha lopët e fermës suaj'
+          data ? sq.cows.list.description(formatNumber(data.total), archive) : sq.cows.list.descriptionFallback
         }
         actions={
-          <Button asChild size="lg" className="w-full sm:w-auto">
-            <Link to="/lopet/e-re">
-              <Plus /> Shto lopë
-            </Link>
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <Link to="/lopet/qumeshti/regjistro">
+                <Milk /> {sq.milk.recordMilk}
+              </Link>
+            </Button>
+            <Button asChild size="lg" className="w-full sm:w-auto">
+              <Link to="/lopet/e-re">
+                <Plus /> {sq.cows.list.addCow}
+              </Link>
+            </Button>
+          </div>
         }
       />
+      <MilkSections />
 
       {/* Aktive / Arkiva */}
-      <div role="tablist" aria-label="Lopët aktive ose të arkivuara" className="mb-4 inline-flex rounded-2xl bg-muted p-1">
+      <div role="tablist" aria-label={sq.cows.list.tabs.label} className="mb-4 inline-flex rounded-2xl bg-muted p-1">
         {[
-          { id: 'ACTIVE', label: 'Aktive' },
-          { id: 'ARCHIVE', label: 'Arkiva' },
+          { id: 'ACTIVE', label: sq.cows.list.tabs.active },
+          { id: 'ARCHIVE', label: sq.cows.list.tabs.archive },
         ].map((t) => {
           const selected = t.id === 'ACTIVE' ? !archive : archive;
           return (
@@ -189,15 +206,15 @@ export default function CowsListPage() {
               inputMode="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Kërko sipas numrit të vathës ose emrit"
-              aria-label="Kërko lopë"
+              placeholder={sq.cows.list.search.placeholder}
+              aria-label={sq.cows.list.search.label}
               className="pr-10 pl-11"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                aria-label="Pastro kërkimin"
+                aria-label={sq.cows.list.search.clear}
                 className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
               >
                 <X className="size-4" />
@@ -205,7 +222,7 @@ export default function CowsListPage() {
             )}
           </div>
           <Button variant="outline" className="relative lg:hidden" onClick={() => setFiltersOpen(true)}>
-            <SlidersHorizontal /> Filtra
+            <SlidersHorizontal /> {sq.cows.list.filtersButton}
             {activeFilterCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-forest-700 text-[0.7rem] font-bold text-white">
                 {activeFilterCount}
@@ -220,7 +237,7 @@ export default function CowsListPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-muted-foreground">Rendit:</span>
+            <span className="text-sm font-medium text-muted-foreground">{sq.cows.list.sortBy}</span>
             <Select
               value={`${sort}:${order}`}
               onValueChange={(v) => {
@@ -240,11 +257,17 @@ export default function CowsListPage() {
               </SelectContent>
             </Select>
           </div>
-          {hasAnyFilter && (
-            <Button variant="ghost" size="sm" onClick={clearAll}>
-              <X /> Pastro filtrat
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={exportExcel} disabled={excel.busy} title={sq.reports.listExport.hint}>
+              {excel.busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
+              {excel.busy ? sq.reports.listExport.busy : sq.reports.listExport.button}
             </Button>
-          )}
+            {hasAnyFilter && (
+              <Button variant="ghost" size="sm" onClick={clearAll}>
+                <X /> {sq.cows.list.clearFilters}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -252,25 +275,23 @@ export default function CowsListPage() {
       {query.isPending ? (
         <ListSkeleton rows={6} />
       ) : query.isError ? (
-        <ErrorState message="Lopët nuk u ngarkuan. Kontrolloni lidhjen dhe provoni përsëri." onRetry={() => query.refetch()} />
+        <ErrorState message={sq.cows.list.loadError} onRetry={() => query.refetch()} />
       ) : items.length === 0 ? (
         hasAnyFilter ? (
           <EmptyState
             icon={Search}
-            title={archive && !q ? 'Arkiva është e zbrazët' : 'Asnjë lopë nuk u gjet'}
+            title={archive && !q ? sq.cows.list.empty.archiveTitle : sq.cows.list.empty.noResultsTitle}
             description={
-              archive && !q
-                ? 'Lopët e shitura, të ngordhura ose të therura do të shfaqen këtu.'
-                : 'Provoni një kërkim tjetër ose hiqni disa filtra.'
+              archive && !q ? sq.cows.list.empty.archiveDescription : sq.cows.list.empty.noResultsDescription
             }
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="outline" onClick={clearAll}>
-                  Pastro filtrat
+                  {sq.cows.list.clearFilters}
                 </Button>
                 {!archive && q && (
                   <Button variant="secondary" onClick={() => update({ status: 'ARCHIVE' })}>
-                    Kërko edhe në arkivë
+                    {sq.cows.list.empty.searchArchive}
                   </Button>
                 )}
               </div>
@@ -279,12 +300,12 @@ export default function CowsListPage() {
         ) : (
           <EmptyState
             icon={CowIcon}
-            title="Ende nuk keni asnjë lopë"
-            description="Shtoni lopën e parë për të filluar: numri i vathës, foto, raca dhe më shumë."
+            title={sq.cows.list.empty.noneTitle}
+            description={sq.cows.list.empty.noneDescription}
             action={
               <Button asChild size="lg">
                 <Link to="/lopet/e-re">
-                  <Plus /> Shto lopën e parë
+                  <Plus /> {sq.cows.list.addFirstCow}
                 </Link>
               </Button>
             }
@@ -300,7 +321,7 @@ export default function CowsListPage() {
               totalPages={data.totalPages}
               total={data.total}
               pageSize={data.pageSize}
-              noun="lopë"
+              noun={sq.cows.list.noun}
               onPageChange={(p) => {
                 update({ page: p === 1 ? undefined : String(p) }, true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -314,24 +335,24 @@ export default function CowsListPage() {
       {selection.count > 0 && (
         <div
           role="region"
-          aria-label="Veprime për lopët e zgjedhura"
+          aria-label={sq.cows.list.bulk.region}
           className="sticky bottom-20 z-30 mt-5 flex flex-wrap items-center gap-2 rounded-3xl border border-forest-200 bg-card/95 p-3 shadow-lift backdrop-blur lg:bottom-4"
         >
           <p className="mr-auto px-2 text-sm font-semibold text-forest-900">
-            {selection.count === 1 ? '1 lopë e zgjedhur' : `${formatNumber(selection.count)} lopë të zgjedhura`}
+            {selection.count === 1 ? sq.cows.list.bulk.selectedOne : sq.cows.list.bulk.selectedMany(formatNumber(selection.count))}
           </p>
           <Button className="flex-1 sm:flex-none" onClick={() => setVaccinateOpen(true)}>
-            <Syringe /> Regjistro vaksinë
+            <Syringe /> {sq.cows.list.bulk.vaccinate}
           </Button>
           <Button
             variant="outline"
             className="flex-1 sm:flex-none"
             onClick={() => navigate(`/printo-etiketat?cows=${selection.ids.join(',')}`)}
           >
-            <Printer /> Printo etiketat
+            <Printer /> {sq.cows.list.bulk.printLabels}
           </Button>
           <Button variant="ghost" onClick={selection.clear}>
-            Pastro zgjedhjen
+            {sq.cows.list.bulk.clear}
           </Button>
         </div>
       )}
@@ -350,18 +371,18 @@ export default function CowsListPage() {
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
           <SheetHeader>
-            <SheetTitle>Filtra</SheetTitle>
-            <SheetDescription>Zgjidhni çfarë dëshironi të shihni në listë.</SheetDescription>
+            <SheetTitle>{sq.cows.list.sheet.title}</SheetTitle>
+            <SheetDescription>{sq.cows.list.sheet.description}</SheetDescription>
           </SheetHeader>
           <div className="px-4">
             <CowFilters values={filterValues} lists={lists.data} archive={archive} onChange={onFilterChange} layout="stack" />
           </div>
           <SheetFooter className="flex-row gap-2">
             <Button variant="outline" className="flex-1" onClick={clearAll}>
-              Pastro
+              {sq.cows.list.sheet.clear}
             </Button>
             <Button className="flex-1" onClick={() => setFiltersOpen(false)}>
-              Shfaq {data ? `(${formatNumber(data.total)})` : ''}
+              {sq.cows.list.sheet.show(data ? formatNumber(data.total) : undefined)}
             </Button>
           </SheetFooter>
         </SheetContent>

@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, SEX_LABELS, STATUS_LABELS, toOptions } from '@kopeja/shared';
+import { CATEGORY_LABELS, SEX_LABELS, STATUS_LABELS, sq, toOptions } from '@kopeja/shared';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { ListsDTO } from '@kopeja/shared';
@@ -67,39 +67,39 @@ export function CowFilters({ values, lists, archive, onChange, layout }: Props) 
   return (
     <div className={wrapper}>
       <FilterSelect
-        label="Kategoria"
+        label={sq.cows.filters.category}
         value={values.category}
         onChange={(category) => onChange({ category })}
-        allLabel="Të gjitha"
+        allLabel={sq.cows.filters.all}
         options={toOptions(CATEGORY_LABELS)}
       />
       <FilterSelect
-        label="Gjinia"
+        label={sq.cows.filters.sex}
         value={values.sex}
         onChange={(sex) => onChange({ sex })}
-        allLabel="Të dyja"
+        allLabel={sq.cows.filters.both}
         options={toOptions(SEX_LABELS)}
       />
       <FilterSelect
-        label="Raca"
+        label={sq.cows.filters.breed}
         value={values.breed}
         onChange={(breed) => onChange({ breed })}
-        allLabel="Të gjitha racat"
+        allLabel={sq.cows.filters.allBreeds}
         options={(lists?.cowBreeds ?? []).map((b) => ({ value: b, label: b }))}
       />
       <FilterSelect
-        label="Stalla / vendndodhja"
+        label={sq.cows.filters.location}
         value={values.locationId}
         onChange={(locationId) => onChange({ locationId })}
-        allLabel="Të gjitha"
+        allLabel={sq.cows.filters.all}
         options={(lists?.locations ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
       />
       {archive && (
         <FilterSelect
-          label="Statusi në arkivë"
+          label={sq.cows.filters.archiveStatus}
           value={values.status === 'ARCHIVE' ? '' : values.status}
           onChange={(status) => onChange({ status: status || 'ARCHIVE' })}
-          allLabel="Të gjitha në arkivë"
+          allLabel={sq.cows.filters.allArchive}
           options={ARCHIVE_STATUS_OPTIONS}
         />
       )}

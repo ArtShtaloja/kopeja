@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,7 +28,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Fshij',
+  confirmLabel = sq.common.actions.delete,
   destructive = true,
   loading = false,
   onConfirm,
@@ -40,7 +41,7 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>Anulo</AlertDialogCancel>
+          <AlertDialogCancel disabled={loading}>{sq.common.actions.cancel}</AlertDialogCancel>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={loading}>
             {loading && <Loader2 className="animate-spin" />}
             {confirmLabel}

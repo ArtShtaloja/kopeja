@@ -1,4 +1,5 @@
 import { farmParts } from './time';
+import { sq } from './i18n/sq';
 
 /**
  * Date helpers. All dates travel as ISO "YYYY-MM-DD" strings and are shown as DD.MM.YYYY.
@@ -17,9 +18,9 @@ export function isValidIsoDate(s: string): boolean {
 
 /** "2024-03-05" (or a full ISO timestamp) -> "05.03.2024". Returns "—" for empty values. */
 export function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
+  if (!value) return sq.common.dash;
   const m = ISO_RE.exec(value.slice(0, 10));
-  if (!m) return '—';
+  if (!m) return sq.common.dash;
   return `${m[3]}.${m[2]}.${m[1]}`;
 }
 
@@ -64,22 +65,22 @@ export function calcAge(birthIso: string, now: Date = new Date()): Age | null {
 
 /** Albanian age text, e.g. "2 vjeç 3 muaj", "7 muaj", "12 ditë". Returns "—" if unknown. */
 export function formatAge(birthIso: string | null | undefined, now: Date = new Date()): string {
-  if (!birthIso) return '—';
+  if (!birthIso) return sq.common.dash;
   const age = calcAge(birthIso, now);
-  if (!age) return '—';
+  if (!age) return sq.common.dash;
   const { years, months, days } = age;
   if (years > 0) {
-    return months > 0 ? `${years} vjeç ${months} muaj` : `${years} vjeç`;
+    return months > 0 ? `${sq.common.age.years(years)} ${sq.common.age.months(months)}` : sq.common.age.years(years);
   }
-  if (months > 0) return `${months} muaj`;
-  return days === 1 ? '1 ditë' : `${days} ditë`;
+  if (months > 0) return sq.common.age.months(months);
+  return days === 1 ? sq.common.age.oneDay : sq.common.age.days(days);
 }
 
 /** Formats a number as euros: 1250.5 -> "1.250,50 €". */
 export function formatMoney(value: number | string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return sq.common.dash;
   const n = typeof value === 'string' ? Number(value) : value;
-  if (!Number.isFinite(n)) return '—';
+  if (!Number.isFinite(n)) return sq.common.dash;
   return `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 

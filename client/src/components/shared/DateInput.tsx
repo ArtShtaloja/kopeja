@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { formatDate, parseDisplayDate } from '@kopeja/shared';
+import { formatDate, parseDisplayDate, sq } from '@kopeja/shared';
 import { Input } from '@/components/ui/input';
 
 interface Props {
@@ -53,7 +53,7 @@ export function DateInput({ id, value, onChange, onBlur, invalid, max, disabled 
         id={id}
         inputMode="numeric"
         autoComplete="off"
-        placeholder="DD.MM.VVVV"
+        placeholder={sq.common.dateInput.placeholder}
         value={text}
         maxLength={10}
         disabled={disabled}
@@ -66,7 +66,7 @@ export function DateInput({ id, value, onChange, onBlur, invalid, max, disabled 
         type="button"
         onClick={openPicker}
         disabled={disabled}
-        aria-label="Zgjidh datën nga kalendari"
+        aria-label={sq.common.dateInput.openCalendar}
         className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-xl text-muted-foreground transition-colors hover:text-forest-700 disabled:opacity-50"
       >
         <CalendarDays className="size-5" />

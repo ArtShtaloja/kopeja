@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatDate, formatNumber, type FlockDTO, type MortalityDTO } from '@kopeja/shared';
+import { formatDate, formatNumber, sq, type FlockDTO, type MortalityDTO } from '@kopeja/shared';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState';
@@ -38,7 +38,7 @@ export function MortalityTab({ flock }: { flock: FlockDTO }) {
       void qc.invalidateQueries({ queryKey: keys.mortality(flock.id) });
       void qc.invalidateQueries({ queryKey: keys.flocks });
       void qc.invalidateQueries({ queryKey: keys.dashboard });
-      toast.success('Regjistrimi u fshi dhe numri aktual u përditësua.');
+      toast.success(sq.flocks.mortality.deleted);
       setToDelete(null);
     },
     onError: (err) => toast.error(errorMessage(err)),
@@ -47,16 +47,16 @@ export function MortalityTab({ flock }: { flock: FlockDTO }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Numri aktual" value={formatNumber(flock.currentCount)} />
-        <Stat label="Numri fillestar" value={formatNumber(flock.startingCount)} />
-        <Stat label="Ngordhur gjithsej" value={formatNumber(flock.mortalityTotal)} tone={flock.mortalityTotal > 0 ? 'warn' : 'default'} />
-        <Stat label="Ngordhshmëria" value={formatPercent(mortalityPercent(flock))} tone={flock.mortalityTotal > 0 ? 'warn' : 'default'} />
+        <Stat label={sq.flocks.mortality.stats.current} value={formatNumber(flock.currentCount)} />
+        <Stat label={sq.flocks.mortality.stats.starting} value={formatNumber(flock.startingCount)} />
+        <Stat label={sq.flocks.mortality.stats.total} value={formatNumber(flock.mortalityTotal)} tone={flock.mortalityTotal > 0 ? 'warn' : 'default'} />
+        <Stat label={sq.flocks.mortality.stats.rate} value={formatPercent(mortalityPercent(flock))} tone={flock.mortalityTotal > 0 ? 'warn' : 'default'} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-heading text-xl font-semibold text-forest-900">Regjistri i ngordhjeve</h2>
+        <h2 className="font-heading text-xl font-semibold text-forest-900">{sq.flocks.mortality.title}</h2>
         <Button size="lg" onClick={() => setAdding(true)} disabled={flock.currentCount === 0}>
-          <Plus /> Regjistro ngordhje
+          <Plus /> {sq.flocks.mortality.add}
         </Button>
       </div>
 
@@ -67,15 +67,15 @@ export function MortalityTab({ flock }: { flock: FlockDTO }) {
           ))}
         </div>
       ) : log.isError ? (
-        <ErrorState message="Regjistri nuk u ngarkua." onRetry={() => void log.refetch()} />
+        <ErrorState message={sq.flocks.mortality.loadError} onRetry={() => void log.refetch()} />
       ) : log.data.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="Asnjë ngordhje e regjistruar"
-          description="Kur ngordh një pulë, regjistroni datën, numrin dhe shkakun. Numri aktual i tufës përditësohet vetë."
+          title={sq.flocks.mortality.emptyTitle}
+          description={sq.flocks.mortality.emptyDescription}
           action={
             <Button size="lg" onClick={() => setAdding(true)} disabled={flock.currentCount === 0}>
-              <Plus /> Regjistro ngordhje
+              <Plus /> {sq.flocks.mortality.add}
             </Button>
           }
         />
@@ -90,13 +90,13 @@ export function MortalityTab({ flock }: { flock: FlockDTO }) {
                 <p className="text-sm font-semibold text-forest-900">
                   {birdCount(entry.count)} · {formatDate(entry.date)}
                 </p>
-                <p className="truncate text-sm text-muted-foreground">{entry.cause || 'Pa shkak të shënuar'}</p>
+                <p className="truncate text-sm text-muted-foreground">{entry.cause || sq.flocks.mortality.noCause}</p>
               </div>
               <Button
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground hover:text-destructive"
-                aria-label={`Fshij regjistrimin e ${formatDate(entry.date)}`}
+                aria-label={sq.flocks.mortality.deleteAria(formatDate(entry.date))}
                 onClick={() => setToDelete(entry)}
               >
                 <Trash2 />
@@ -111,10 +111,10 @@ export function MortalityTab({ flock }: { flock: FlockDTO }) {
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title="Të fshihet ky regjistrim?"
+        title={sq.flocks.mortality.confirmDeleteTitle}
         description={
           toDelete
-            ? `Regjistrimi i ${formatDate(toDelete.date)} (${birdCount(toDelete.count)}) do të fshihet dhe numri aktual i tufës do të rritet me ${toDelete.count}.`
+            ? sq.flocks.mortality.confirmDeleteDescription(formatDate(toDelete.date), birdCount(toDelete.count), toDelete.count)
             : undefined
         }
         loading={remove.isPending}

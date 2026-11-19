@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { MAX_UPLOAD_BYTES } from '@kopeja/shared';
 import { uploadRoot } from '../env';
 import { AppError } from './http';
+import { sq } from '@kopeja/shared';
 
 export type FileKind = 'jpeg' | 'png' | 'heic' | 'pdf';
 
@@ -29,7 +30,6 @@ export const upload = multer({
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 10 },
 });
 
-const BAD_IMAGE = 'Lejohen vetëm foto JPG, PNG ose HEIC.';
 
 async function toJpeg(buf: Buffer, kind: FileKind): Promise<Buffer> {
   if (kind === 'heic') {
@@ -42,7 +42,7 @@ async function toJpeg(buf: Buffer, kind: FileKind): Promise<Buffer> {
 /** Validates an uploaded image, converts it to a compressed JPG and builds a thumbnail. */
 export async function processImage(buf: Buffer): Promise<{ full: Buffer; thumb: Buffer }> {
   const kind = sniffFile(buf);
-  if (!kind || kind === 'pdf') throw new AppError(400, BAD_IMAGE);
+  if (!kind || kind === 'pdf') throw new AppError(400, sq.errors.files.badImage);
   try {
     const source = await toJpeg(buf, kind);
     const base = () => sharp(source).rotate().flatten({ background: '#ffffff' });
@@ -56,7 +56,7 @@ export async function processImage(buf: Buffer): Promise<{ full: Buffer; thumb: 
       .toBuffer();
     return { full, thumb };
   } catch {
-    throw new AppError(400, 'Fotoja nuk mund të lexohet. Provoni një foto tjetër.');
+    throw new AppError(400, sq.errors.files.imageUnreadable);
   }
 }
 
@@ -83,7 +83,7 @@ export async function storeImage(userId: number, folder: string, buf: Buffer): P
 /** Resolves a stored relative path and makes sure it cannot escape the uploads folder. */
 export function absoluteUploadPath(rel: string): string {
   const abs = path.resolve(uploadRoot, rel);
-  if (!abs.startsWith(uploadRoot + path.sep)) throw new AppError(404, 'Skedari nuk u gjet.');
+  if (!abs.startsWith(uploadRoot + path.sep)) throw new AppError(404, sq.errors.files.notFound);
   return abs;
 }
 

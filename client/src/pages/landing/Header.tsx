@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -42,11 +43,11 @@ export default function Header() {
       )}
     >
       <Container className="flex h-16 items-center justify-between gap-4 sm:h-[4.5rem]">
-        <a href="#top" aria-label="Kopeja, kreu i faqes" className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+        <a href="#top" aria-label={sq.landing.header.homeLabel} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
           <Logo />
         </a>
 
-        <nav aria-label="Seksionet e faqes" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label={sq.landing.header.navLabel} className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((l) => (
             <a
               key={l.id}
@@ -60,27 +61,27 @@ export default function Header() {
 
         <div className="flex items-center gap-2">
           <Button asChild className="px-6">
-            <Link to="/hyr">Hyr</Link>
+            <Link to="/hyr">{sq.landing.header.login}</Link>
           </Button>
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Hap menynë">
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label={sq.landing.header.openMenu}>
                 <Menu className="size-6" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" showCloseButton={false} className="w-[86%] max-w-sm gap-0 bg-cream-50 p-0">
               <SheetHeader className="flex-row items-center justify-between border-b border-border p-4">
-                <SheetTitle className="sr-only">Menyja</SheetTitle>
-                <SheetDescription className="sr-only">Lidhjet për seksionet e faqes</SheetDescription>
+                <SheetTitle className="sr-only">{sq.landing.header.menuTitle}</SheetTitle>
+                <SheetDescription className="sr-only">{sq.landing.header.menuDescription}</SheetDescription>
                 <Logo />
                 <SheetClose asChild>
-                  <Button variant="ghost" size="icon" aria-label="Mbyll menynë">
+                  <Button variant="ghost" size="icon" aria-label={sq.landing.header.closeMenu}>
                     <X className="size-6" />
                   </Button>
                 </SheetClose>
               </SheetHeader>
-              <nav aria-label="Seksionet e faqes" className="flex flex-col p-3">
+              <nav aria-label={sq.landing.header.navLabel} className="flex flex-col p-3">
                 {NAV_LINKS.map((l) => (
                   <a
                     key={l.id}
@@ -94,7 +95,7 @@ export default function Header() {
               </nav>
               <div className="mt-auto p-5 pb-safe">
                 <Button asChild size="lg" className="w-full">
-                  <Link to="/hyr">Hyr</Link>
+                  <Link to="/hyr">{sq.landing.header.login}</Link>
                 </Button>
               </div>
             </SheetContent>

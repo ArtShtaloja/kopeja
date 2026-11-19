@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bird, Plus, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
+import { Bird, Egg, Plus, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import {
   FLOCK_PURPOSES,
   FLOCK_PURPOSE_LABELS,
   FLOCK_SORT_FIELDS,
+  sq,
   type FlockSortField,
 } from '@kopeja/shared';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -18,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDebounced } from '@/hooks/useDebounced';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useFlockList, useLists } from '@/lib/queries';
+import { EggSections } from '@/pages/eggs/EggsPage';
 import { FlockCards, FlockTable } from './FlockListViews';
 import { FLOCK_SORT_OPTIONS, FLOCK_STATUS_OPTIONS } from './flockUtils';
 
@@ -55,7 +57,7 @@ function FilterSelect({
 }
 
 export default function FlocksListPage() {
-  usePageTitle('Pulat');
+  usePageTitle(sq.flocks.list.title);
   const [sp, setSp] = useSearchParams();
   const lists = useLists();
 
@@ -126,16 +128,24 @@ export default function FlocksListPage() {
   return (
     <>
       <PageHeader
-        title="Pulat"
-        description="Tufat e pulave të fermës suaj, me numrin aktual dhe ngordhjet."
+        title={sq.flocks.list.title}
+        description={sq.flocks.list.description}
         actions={
-          <Button asChild size="lg">
-            <Link to="/pulat/e-re">
-              <Plus /> Shto tufë
-            </Link>
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <Link to="/pulat/vezet/regjistro">
+                <Egg /> {sq.eggs.recordEggs}
+              </Link>
+            </Button>
+            <Button asChild size="lg" className="w-full sm:w-auto">
+              <Link to="/pulat/e-re">
+                <Plus /> {sq.flocks.list.addFlock}
+              </Link>
+            </Button>
+          </div>
         }
       />
+      <EggSections />
 
       <div className="mb-5 space-y-3">
         <div className="flex gap-2">
@@ -145,8 +155,8 @@ export default function FlocksListPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Kërko tufë sipas emrit"
-              aria-label="Kërko tufë sipas emrit"
+              placeholder={sq.flocks.list.search.placeholder}
+              aria-label={sq.flocks.list.search.label}
               className="pl-11"
             />
           </div>
@@ -157,7 +167,7 @@ export default function FlocksListPage() {
             aria-controls="flock-filters"
             onClick={() => setFiltersOpen((o) => !o)}
           >
-            <SlidersHorizontal /> Filtrat
+            <SlidersHorizontal /> {sq.flocks.list.filtersButton}
             {activeFilters > 0 && (
               <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-forest-700 text-xs font-bold text-cream-100">
                 {activeFilters}
@@ -171,34 +181,34 @@ export default function FlocksListPage() {
           className={`${filtersOpen ? 'grid' : 'hidden'} grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid md:grid-cols-5`}
         >
           <FilterSelect
-            label="Raca"
+            label={sq.flocks.list.filterLabels.breed}
             value={breed}
             onChange={(v) => update({ breed: v })}
-            allLabel="Të gjitha racat"
+            allLabel={sq.flocks.list.all.breeds}
             options={(lists.data?.chickenBreeds ?? []).map((b) => ({ value: b, label: b }))}
           />
           <FilterSelect
-            label="Qëllimi"
+            label={sq.flocks.list.filterLabels.purpose}
             value={purpose}
             onChange={(v) => update({ purpose: v })}
-            allLabel="Çdo qëllim"
+            allLabel={sq.flocks.list.all.purposes}
             options={FLOCK_PURPOSES.map((p) => ({ value: p, label: FLOCK_PURPOSE_LABELS[p] }))}
           />
           <FilterSelect
-            label="Vendndodhja"
+            label={sq.flocks.list.filterLabels.location}
             value={locationId}
             onChange={(v) => update({ locationId: v })}
-            allLabel="Çdo vendndodhje"
+            allLabel={sq.flocks.list.all.locations}
             options={(lists.data?.locations ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
           />
           <FilterSelect
-            label="Statusi"
+            label={sq.flocks.list.filterLabels.status}
             value={status}
             onChange={(v) => update({ status: v === 'ACTIVE' ? '' : v })}
             options={[...FLOCK_STATUS_OPTIONS]}
           />
           <FilterSelect
-            label="Rendit sipas"
+            label={sq.flocks.list.filterLabels.sort}
             value={`${sort}:${order}`}
             onChange={(v) => {
               const opt = FLOCK_SORT_OPTIONS.find((o) => o.value === v);
@@ -210,7 +220,7 @@ export default function FlocksListPage() {
 
         {hasAnyFilter && (
           <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground">
-            <X /> Pastro filtrat
+            <X /> {sq.flocks.list.clearFilters}
           </Button>
         )}
       </div>
@@ -218,28 +228,28 @@ export default function FlocksListPage() {
       {query.isPending ? (
         <ListSkeleton rows={5} />
       ) : query.isError ? (
-        <ErrorState message="Tufat nuk u ngarkuan. Kontrolloni lidhjen dhe provoni përsëri." onRetry={() => void query.refetch()} />
+        <ErrorState message={sq.flocks.list.loadError} onRetry={() => void query.refetch()} />
       ) : data && data.total === 0 ? (
         hasAnyFilter ? (
           <EmptyState
             icon={SearchX}
-            title="Asnjë tufë nuk u gjet"
-            description="Provoni një emër tjetër ose hiqni disa filtra."
+            title={sq.flocks.list.empty.noResultsTitle}
+            description={sq.flocks.list.empty.noResultsDescription}
             action={
               <Button variant="outline" onClick={clearAll}>
-                Pastro filtrat
+                {sq.flocks.list.clearFilters}
               </Button>
             }
           />
         ) : (
           <EmptyState
             icon={Bird}
-            title="Ende nuk keni asnjë tufë"
-            description="Shtoni tufën e parë të pulave për të ndjekur numrin, ngordhjet dhe vezët."
+            title={sq.flocks.list.empty.noneTitle}
+            description={sq.flocks.list.empty.noneDescription}
             action={
               <Button asChild size="lg">
                 <Link to="/pulat/e-re">
-                  <Plus /> Shto tufë
+                  <Plus /> {sq.flocks.list.addFlock}
                 </Link>
               </Button>
             }
@@ -254,7 +264,7 @@ export default function FlocksListPage() {
             totalPages={data.totalPages}
             total={data.total}
             pageSize={data.pageSize}
-            noun="tufa"
+            noun={sq.flocks.list.noun}
             onPageChange={(p) => {
               update({ page: p === 1 ? '' : String(p) }, true);
               window.scrollTo({ top: 0, behavior: 'smooth' });

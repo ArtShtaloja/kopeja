@@ -4,6 +4,7 @@ import {
   FLOCK_PURPOSE_LABELS,
   formatDate,
   formatNumber,
+  sq,
   type FlockDTO,
   type FlockSortField,
 } from '@kopeja/shared';
@@ -18,7 +19,7 @@ function NoBirdsBadge({ className = '' }: { className?: string }) {
     <span
       className={`inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 ${className}`}
     >
-      Pa pula
+      {sq.flocks.table.noBirds}
     </span>
   );
 }
@@ -49,7 +50,7 @@ export function FlockCards({ items }: { items: FlockDTO[] }) {
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <p className="font-heading text-2xl leading-none font-semibold text-forest-800">{formatNumber(f.currentCount)}</p>
-              <p className="text-xs text-muted-foreground">nga {formatNumber(f.startingCount)}</p>
+              <p className="text-xs text-muted-foreground">{sq.flocks.table.outOf(formatNumber(f.startingCount))}</p>
               {f.currentCount === 0 && <NoBirdsBadge />}
               {f.status === 'ARCHIVED' && <FlockStatusBadge status={f.status} />}
             </div>
@@ -108,12 +109,12 @@ export function FlockTable({ items, sort, order, onSort }: TableProps) {
       <Table>
         <TableHeader>
           <TableRow className="bg-cream-100 hover:bg-cream-100">
-            <SortHead label="Tufa" field="name" sort={sort} order={order} onSort={onSort} className="pl-5" />
-            <TableHead>Qëllimi</TableHead>
-            <SortHead label="Pula aktuale" field="currentCount" sort={sort} order={order} onSort={onSort} />
-            <TableHead>Vendndodhja</TableHead>
-            <SortHead label="Marrë më" field="acquiredDate" sort={sort} order={order} onSort={onSort} />
-            <TableHead className="pr-5">Statusi</TableHead>
+            <SortHead label={sq.flocks.table.flock} field="name" sort={sort} order={order} onSort={onSort} className="pl-5" />
+            <TableHead>{sq.flocks.table.purpose}</TableHead>
+            <SortHead label={sq.flocks.table.currentCount} field="currentCount" sort={sort} order={order} onSort={onSort} />
+            <TableHead>{sq.flocks.table.location}</TableHead>
+            <SortHead label={sq.flocks.table.acquired} field="acquiredDate" sort={sort} order={order} onSort={onSort} />
+            <TableHead className="pr-5">{sq.flocks.table.status}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -128,14 +129,14 @@ export function FlockTable({ items, sort, order, onSort }: TableProps) {
                   <PhotoThumb src={thumb(f)} alt="" Fallback={Bird} className="size-12" />
                   <span className="min-w-0">
                     <span className="block truncate font-heading text-base font-semibold text-forest-900">{f.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{f.breed || 'Pa racë të caktuar'}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{f.breed || sq.flocks.table.noBreed}</span>
                   </span>
                 </Link>
               </TableCell>
               <TableCell>{FLOCK_PURPOSE_LABELS[f.purpose]}</TableCell>
               <TableCell>
                 <span className="font-heading text-lg font-semibold text-forest-800">{formatNumber(f.currentCount)}</span>
-                <span className="ml-1.5 text-xs text-muted-foreground">nga {formatNumber(f.startingCount)}</span>
+                <span className="ml-1.5 text-xs text-muted-foreground">{sq.flocks.table.outOf(formatNumber(f.startingCount))}</span>
                 {f.currentCount === 0 && <NoBirdsBadge className="ml-2" />}
               </TableCell>
               <TableCell>{f.locationName ?? '—'}</TableCell>

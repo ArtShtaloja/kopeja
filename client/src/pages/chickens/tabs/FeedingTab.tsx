@@ -1,8 +1,8 @@
-import { Wheat } from 'lucide-react';
 import type { FlockDTO } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { AnimalFeedingPanel } from '@/pages/feeding/AnimalFeedingPanel';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function FeedingTab({ flock: _flock }: { flock: FlockDTO }) {
-  return <ComingSoon icon={Wheat} title="Ushqimi" description="Plani i ushqimit për këtë tufë." />;
+/** "Ushqimi" tab of a flock: plan (per hen and for the whole flock), one-tap "fed today", exceptions and history. */
+export function FeedingTab({ flock }: { flock: FlockDTO }) {
+  const active = flock.status === 'ACTIVE' && flock.currentCount > 0;
+  return <AnimalFeedingPanel kind="flock" id={flock.id} label={flock.name} active={active} hens={flock.currentCount} />;
 }

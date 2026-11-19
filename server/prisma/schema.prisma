@@ -64,6 +64,47 @@ enum DocType {
   OTHER
 }
 
+enum FeedLogKind {
+  AS_PLAN
+  EXCEPTION
+}
+
+enum BreedingKind {
+  HEAT
+  INSEMINATION
+  PREGNANCY_CHECK
+  CALVING
+}
+
+enum InseminationType {
+  ARTIFICIAL
+  NATURAL
+}
+
+enum CheckResult {
+  POSITIVE
+  NEGATIVE
+}
+
+enum CalvingOutcome {
+  NORMAL
+  DIFFICULT
+  VET_ASSISTED
+}
+
+/// Cached breeding state of a cow (recalculated after every breeding event change).
+enum BreedingState {
+  NONE
+  NOT_PREGNANT
+  INSEMINATED
+  PREGNANT
+}
+
+enum ReminderStatus {
+  DONE
+  SNOOZED
+}
+
 enum Species {
   COW
   CHICKEN
@@ -90,6 +131,20 @@ model User {
   vaccineTemplates VaccineTemplate[]
   healthRecords    HealthRecord[]
   documents        Document[]
+
+  feedTypes          FeedType[]
+  feedingPlans       FeedingPlan[]
+  feedingPlanItems   FeedingPlanItem[]
+  feedingAssignments FeedingAssignment[]
+  feedingLogs        FeedingLog[]
+  milkEntries        MilkEntry[]
+  milkFarmTotals     MilkFarmTotal[]
+  eggEntries         EggEntry[]
+  weightEntries      WeightEntry[]
+
+  breedingEvents BreedingEvent[]
+  calves         Calf[]
+  reminderStates ReminderState[]
 
   @@map("users")
 }
@@ -136,35 +191,41 @@ model CustomBreed {
 }
 
 model Cow {
-  id                 Int          @id @default(autoincrement())
-  userId             Int          @map("user_id")
-  earTag             String       @map("ear_tag") @db.VarChar(40)
+  id                  Int           @id @default(autoincrement())
+  userId              Int           @map("user_id")
+  earTag              String        @map("ear_tag") @db.VarChar(40)
+  /// Breeding cache: recalculated by the server after every breeding event is added, edited or deleted.
+  breedingState       BreedingState @default(NONE) @map("breeding_state")
+  lastHeatDate        DateTime?     @map("last_heat_date") @db.Date
+  expectedCalvingDate DateTime?     @map("expected_calving_date") @db.Date
+  dryOffDate          DateTime?     @map("dry_off_date") @db.Date
+  nextHeatDate        DateTime?     @map("next_heat_date") @db.Date
   /// True while the animal only has a generated placeholder tag (e.g. PËRK-0001) instead of a real ear tag.
-  earTagIsTemporary  Boolean      @default(false) @map("ear_tag_is_temporary")
-  name               String?      @db.VarChar(80)
-  category           CowCategory
-  sex                Sex
-  breed              String?      @db.VarChar(80)
-  dateOfBirth        DateTime?    @map("date_of_birth") @db.Date
-  colorMarkings      String?      @map("color_markings") @db.VarChar(200)
-  purpose            CowPurpose   @default(MILK)
-  locationId         Int?         @map("location_id")
-  origin             Origin       @default(BORN_ON_FARM)
-  purchaseDate       DateTime?    @map("purchase_date") @db.Date
-  seller             String?      @db.VarChar(120)
-  purchasePrice      Decimal?     @map("purchase_price") @db.Decimal(10, 2)
-  motherId           Int?         @map("mother_id")
-  motherEarTag       String?      @map("mother_ear_tag") @db.VarChar(40)
-  fatherId           Int?         @map("father_id")
-  fatherEarTag       String?      @map("father_ear_tag") @db.VarChar(40)
-  registrationNumber String?      @map("registration_number") @db.VarChar(60)
-  notes              String?      @db.Text
-  status             AnimalStatus @default(ACTIVE)
-  statusDate         DateTime?    @map("status_date") @db.Date
-  statusReason       String?      @map("status_reason") @db.VarChar(300)
-  salePrice          Decimal?     @map("sale_price") @db.Decimal(10, 2)
-  createdAt          DateTime     @default(now()) @map("created_at")
-  updatedAt          DateTime     @updatedAt @map("updated_at")
+  earTagIsTemporary   Boolean       @default(false) @map("ear_tag_is_temporary")
+  name                String?       @db.VarChar(80)
+  category            CowCategory
+  sex                 Sex
+  breed               String?       @db.VarChar(80)
+  dateOfBirth         DateTime?     @map("date_of_birth") @db.Date
+  colorMarkings       String?       @map("color_markings") @db.VarChar(200)
+  purpose             CowPurpose    @default(MILK)
+  locationId          Int?          @map("location_id")
+  origin              Origin        @default(BORN_ON_FARM)
+  purchaseDate        DateTime?     @map("purchase_date") @db.Date
+  seller              String?       @db.VarChar(120)
+  purchasePrice       Decimal?      @map("purchase_price") @db.Decimal(10, 2)
+  motherId            Int?          @map("mother_id")
+  motherEarTag        String?       @map("mother_ear_tag") @db.VarChar(40)
+  fatherId            Int?          @map("father_id")
+  fatherEarTag        String?       @map("father_ear_tag") @db.VarChar(40)
+  registrationNumber  String?       @map("registration_number") @db.VarChar(60)
+  notes               String?       @db.Text
+  status              AnimalStatus  @default(ACTIVE)
+  statusDate          DateTime?     @map("status_date") @db.Date
+  statusReason        String?       @map("status_reason") @db.VarChar(300)
+  salePrice           Decimal?      @map("sale_price") @db.Decimal(10, 2)
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   location      Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -177,6 +238,15 @@ model Cow {
   healthRecords HealthRecord[]
   documents     Document[]
 
+  feedingAssignments FeedingAssignment[]
+  feedingLogs        FeedingLog[]
+  milkEntries        MilkEntry[]
+  weightEntries      WeightEntry[]
+
+  breedingEvents BreedingEvent[] @relation("BreedingCow")
+  servedAsBull   BreedingEvent[] @relation("BreedingBull")
+  calfProfiles   Calf[]
+
   @@unique([userId, earTag])
   @@index([userId, status])
   @@index([userId, category])
@@ -185,6 +255,10 @@ model Cow {
   @@index([userId, breed])
   @@index([userId, createdAt])
   @@index([userId, earTagIsTemporary])
+  @@index([userId, expectedCalvingDate])
+  @@index([userId, dryOffDate])
+  @@index([userId, nextHeatDate])
+  @@index([userId, breedingState])
   @@map("cows")
 }
 
@@ -245,6 +319,10 @@ model Flock {
   events        FlockEvent[]
   healthRecords HealthRecord[]
   documents     Document[]
+
+  feedingAssignments FeedingAssignment[]
+  feedingLogs        FeedingLog[]
+  eggEntries         EggEntry[]
 
   @@index([userId, status])
   @@index([userId, name])
@@ -394,4 +472,253 @@ model Document {
   @@index([userId, healthRecordId])
   @@index([userId, path])
   @@map("documents")
+}
+
+// ------------------------------------------------------------------ Phase 3: feeding, milk, eggs, weight
+
+model FeedType {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  name       String   @db.VarChar(80)
+  unit       String   @default("kg") @db.VarChar(16)
+  pricePerKg Decimal? @map("price_per_kg") @db.Decimal(8, 3)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planItems FeedingPlanItem[]
+  logs      FeedingLog[]
+
+  @@unique([userId, name])
+  @@map("feed_types")
+}
+
+model FeedingPlan {
+  id         Int       @id @default(autoincrement())
+  userId     Int       @map("user_id")
+  name       String    @db.VarChar(120)
+  species    Species
+  notes      String?   @db.VarChar(500)
+  archivedAt DateTime? @map("archived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       FeedingPlanItem[]
+  assignments FeedingAssignment[]
+
+  @@unique([userId, name])
+  @@map("feeding_plans")
+}
+
+/// Daily amount per animal. For chicken plans the amount is per hen per day.
+model FeedingPlanItem {
+  id          Int     @id @default(autoincrement())
+  userId      Int     @map("user_id")
+  planId      Int     @map("plan_id")
+  feedTypeId  Int     @map("feed_type_id")
+  dailyAmount Decimal @map("daily_amount") @db.Decimal(8, 3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     FeedingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// Cascade so a whole user (and therefore all their feeds and plans) can always be removed; the API itself refuses
+  /// to delete a feed type that is still used by a plan.
+  feedType FeedType    @relation(fields: [feedTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, feedTypeId])
+  @@index([userId, planId])
+  @@map("feeding_plan_items")
+}
+
+/// One plan per animal/flock at a time: the active assignment has no end_date. Old rows are the history.
+model FeedingAssignment {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  planId    Int       @map("plan_id")
+  cowId     Int?      @map("cow_id")
+  flockId   Int?      @map("flock_id")
+  startDate DateTime  @map("start_date") @db.Date
+  endDate   DateTime? @map("end_date") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan  FeedingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  cow   Cow?        @relation(fields: [cowId], references: [id], onDelete: Cascade)
+  flock Flock?      @relation(fields: [flockId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cowId, endDate])
+  @@index([userId, flockId, endDate])
+  @@index([userId, planId, endDate])
+  @@map("feeding_assignments")
+}
+
+/// "Sot u ushqyen sipas planit" (AS_PLAN) or an exception: more/less of a feed, or just a note.
+model FeedingLog {
+  id          Int         @id @default(autoincrement())
+  userId      Int         @map("user_id")
+  cowId       Int?        @map("cow_id")
+  flockId     Int?        @map("flock_id")
+  logDate     DateTime    @map("log_date") @db.Date
+  kind        FeedLogKind
+  feedTypeId  Int?        @map("feed_type_id")
+  /// Signed: positive = extra feed, negative = less feed than planned.
+  deltaAmount Decimal?    @map("delta_amount") @db.Decimal(8, 3)
+  notes       String?     @db.VarChar(500)
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow      Cow?      @relation(fields: [cowId], references: [id], onDelete: Cascade)
+  flock    Flock?    @relation(fields: [flockId], references: [id], onDelete: Cascade)
+  feedType FeedType? @relation(fields: [feedTypeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, cowId, logDate])
+  @@index([userId, flockId, logDate])
+  @@index([userId, logDate])
+  @@map("feeding_logs")
+}
+
+model MilkEntry {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  cowId     Int      @map("cow_id")
+  entryDate DateTime @map("entry_date") @db.Date
+  morningL  Decimal? @map("morning_l") @db.Decimal(5, 1)
+  eveningL  Decimal? @map("evening_l") @db.Decimal(5, 1)
+  totalL    Decimal  @map("total_l") @db.Decimal(6, 1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow  Cow  @relation(fields: [cowId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cowId, entryDate])
+  @@index([userId, entryDate])
+  @@map("milk_entries")
+}
+
+/// A day's milk total entered for the whole farm (when cows were not measured one by one). It takes
+/// precedence over the sum of per-cow entries for that day.
+model MilkFarmTotal {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  entryDate DateTime @map("entry_date") @db.Date
+  totalL    Decimal  @map("total_l") @db.Decimal(8, 1)
+  notes     String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entryDate])
+  @@map("milk_farm_totals")
+}
+
+model EggEntry {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  flockId    Int      @map("flock_id")
+  entryDate  DateTime @map("entry_date") @db.Date
+  eggsTotal  Int      @map("eggs_total")
+  eggsBroken Int      @default(0) @map("eggs_broken")
+  /// Number of hens when the entry was created, so the laying rate of old days stays correct.
+  hensCount  Int      @map("hens_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flock Flock @relation(fields: [flockId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, flockId, entryDate])
+  @@index([userId, entryDate])
+  @@map("egg_entries")
+}
+
+model WeightEntry {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  cowId       Int      @map("cow_id")
+  weighDate   DateTime @map("weigh_date") @db.Date
+  weightKg    Decimal  @map("weight_kg") @db.Decimal(6, 1)
+  isEstimated Boolean  @default(false) @map("is_estimated")
+  notes       String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow  Cow  @relation(fields: [cowId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cowId, weighDate])
+  @@index([userId, weighDate])
+  @@map("weight_entries")
+}
+
+// ------------------------------------------------------------------ Phase 4: breeding + reminders
+
+model BreedingEvent {
+  id        Int          @id @default(autoincrement())
+  userId    Int          @map("user_id")
+  cowId     Int          @map("cow_id")
+  kind      BreedingKind
+  eventDate DateTime     @map("event_date") @db.Date
+  notes     String?      @db.VarChar(1000)
+
+  // insemination
+  inseminationType InseminationType? @map("insemination_type")
+  /// A bull that lives on this farm (optional); otherwise bull_name / semen_code describe him.
+  bullId           Int?              @map("bull_id")
+  bullName         String?           @map("bull_name") @db.VarChar(120)
+  semenCode        String?           @map("semen_code") @db.VarChar(80)
+  technician       String?           @db.VarChar(120)
+  cost             Decimal?          @db.Decimal(10, 2)
+
+  // pregnancy check / calving: the insemination they belong to
+  inseminationId Int?            @map("insemination_id")
+  checkResult    CheckResult?    @map("check_result")
+  calvingOutcome CalvingOutcome? @map("calving_outcome")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cow          Cow             @relation("BreedingCow", fields: [cowId], references: [id], onDelete: Cascade)
+  bull         Cow?            @relation("BreedingBull", fields: [bullId], references: [id], onDelete: SetNull)
+  insemination BreedingEvent?  @relation("InseminationLink", fields: [inseminationId], references: [id], onDelete: SetNull)
+  linkedEvents BreedingEvent[] @relation("InseminationLink")
+  calves       Calf[]
+
+  @@index([userId, cowId, eventDate])
+  @@index([userId, kind, eventDate])
+  @@map("breeding_events")
+}
+
+/// One calf of a calving. `cow_id` is set once the calf's own profile has been created.
+model Calf {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  calvingId Int      @map("calving_id")
+  sex       Sex
+  bornAlive Boolean  @default(true) @map("born_alive")
+  cowId     Int?     @map("cow_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calving BreedingEvent @relation(fields: [calvingId], references: [id], onDelete: Cascade)
+  cow     Cow?          @relation(fields: [cowId], references: [id], onDelete: SetNull)
+
+  @@index([userId, calvingId])
+  @@map("calves")
+}
+
+/// "Done" / "snoozed" marks for dashboard reminders. Reminders themselves are calculated live.
+/// `source_key` identifies one reminder instance, e.g. "CALVING_SOON:c12:88:2026-12-01".
+model ReminderState {
+  id           Int            @id @default(autoincrement())
+  userId       Int            @map("user_id")
+  sourceKey    String         @map("source_key") @db.VarChar(120)
+  dueDate      DateTime       @map("due_date") @db.Date
+  status       ReminderStatus
+  snoozedUntil DateTime?      @map("snoozed_until") @db.Date
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceKey])
+  @@index([userId, dueDate])
+  @@map("reminder_states")
 }

@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { Bird, Plus } from 'lucide-react';
-import { formatDate, type RecentAnimal } from '@kopeja/shared';
+import { formatDate, sq, type RecentAnimal } from '@kopeja/shared';
 import { CowIcon } from '@/components/icons';
 import { PhotoThumb } from '@/components/shared/PhotoThumb';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cowPhotoUrl, flockPhotoUrl } from '@/lib/queries';
+
+const t = sq.dashboard;
 
 function photoOf(a: RecentAnimal): string | null {
   if (a.photoId === null) return null;
@@ -15,20 +17,20 @@ function photoOf(a: RecentAnimal): string | null {
 export function RecentAnimals({ items, className = '' }: { items: RecentAnimal[]; className?: string }) {
   return (
     <section className={`rounded-3xl border bg-card p-5 shadow-soft sm:p-6 ${className}`}>
-      <h2 className="font-heading text-lg font-semibold text-forest-900">Të shtuarat së fundmi</h2>
+      <h2 className="font-heading text-lg font-semibold text-forest-900">{t.recent.title}</h2>
 
       {items.length === 0 ? (
         <div className="mt-4 rounded-2xl border border-dashed bg-cream-100/60 p-5 text-center">
-          <p className="text-sm text-muted-foreground">Ende nuk keni shtuar asnjë kafshë. Filloni me një lopë ose një tufë pulash.</p>
+          <p className="text-sm text-muted-foreground">{t.recent.empty}</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Button asChild size="lg">
               <Link to="/lopet/e-re">
-                <Plus /> Shto lopë
+                <Plus /> {t.quick.addCow}
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link to="/pulat/e-re">
-                <Plus /> Shto tufë
+                <Plus /> {t.quick.addFlock}
               </Link>
             </Button>
           </div>
@@ -53,7 +55,7 @@ export function RecentAnimals({ items, className = '' }: { items: RecentAnimal[]
                       a.kind === 'cow' ? 'border-forest-200 bg-forest-50 text-forest-800' : 'border-earth-200 bg-earth-100 text-earth-700'
                     }`}
                   >
-                    {a.kind === 'cow' ? 'Lopë' : 'Tufë'}
+                    {a.kind === 'cow' ? t.recent.cow : t.recent.flock}
                   </Badge>
                   <span className="text-xs text-muted-foreground">{formatDate(a.createdAt)}</span>
                 </div>

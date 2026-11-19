@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES } from '@kopeja/shared';
+import { MAX_UPLOAD_BYTES, sq } from '@kopeja/shared';
 
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif';
 
@@ -11,9 +11,9 @@ export function checkImageFiles(files: File[]): { accepted: File[]; errors: stri
   const errors: string[] = [];
   for (const f of files) {
     if (!OK_EXT.test(f.name) && !OK_MIME.test(f.type)) {
-      errors.push(`"${f.name}" nuk lejohet. Lejohen vetëm foto JPG, PNG ose HEIC.`);
+      errors.push(sq.cows.photos.notAllowed(f.name));
     } else if (f.size > MAX_UPLOAD_BYTES) {
-      errors.push(`"${f.name}" është shumë e madhe (maksimumi 15 MB).`);
+      errors.push(sq.cows.photos.tooBig(f.name));
     } else {
       accepted.push(f);
     }

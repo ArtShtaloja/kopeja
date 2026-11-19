@@ -1,7 +1,9 @@
+import { sq } from './i18n/sq';
 /**
  * All "today" logic uses the farm's time zone (Kosovo = Europe/Belgrade), never the
  * computer's or phone's own zone. Dates travel as "YYYY-MM-DD" strings.
  */
+
 export const FARM_TZ = 'Europe/Belgrade';
 
 const partsFormat = new Intl.DateTimeFormat('en-CA', {
@@ -69,9 +71,9 @@ export function eachDay(fromIso: string, toIso: string): string[] {
 
 /** "03.12.2026 14:05" in the farm time zone, from any ISO timestamp. */
 export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
+  if (!value) return sq.common.dash;
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return sq.common.dash;
   const p = farmParts(d);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(p.day)}.${pad(p.month)}.${p.year} ${pad(p.hour)}:${pad(p.minute)}`;

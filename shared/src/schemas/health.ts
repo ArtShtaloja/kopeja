@@ -1,20 +1,21 @@
 import { z } from 'zod';
+import { sq } from '../i18n/sq';
 import { BULK_MODES, COW_CATEGORIES, HEALTH_KINDS, DOC_TYPES, SPECIES } from '../enums';
 import { todayIso } from '../time';
 import { idOrNull, idParam, moneyText, optionalDate, pageQuery, requiredDate, text } from './common';
 
 const dayCount = z
-  .number({ error: 'Shkruani numrin e ditëve' })
-  .int('Shkruani një numër të plotë')
-  .min(0, 'Numri nuk mund të jetë negativ')
-  .max(365, 'Maksimumi 365 ditë')
+  .number({ error: sq.validation.health.daysCount })
+  .int(sq.validation.integer)
+  .min(0, sq.validation.health.daysNotNegative)
+  .max(365, sq.validation.health.daysMax)
   .nullable();
 
 const healthShape = {
-  kind: z.enum(HEALTH_KINDS, { error: 'Zgjidhni llojin' }),
+  kind: z.enum(HEALTH_KINDS, { error: sq.validation.health.kind }),
   cowId: idOrNull,
   flockId: idOrNull,
-  recordDate: requiredDate('Shkruani datën').refine((d) => d <= todayIso(), 'Data nuk mund të jetë në të ardhmen'),
+  recordDate: requiredDate(sq.validation.date.enter).refine((d) => d <= todayIso(), sq.validation.date.future),
   // vaccinations
   vaccineTemplateId: idOrNull,
   vaccineName: text(120),
@@ -39,20 +40,20 @@ type VaccineFields = { kind: string; vaccineName: string; recordDate: string; ne
 
 function refineVaccine(v: VaccineFields, ctx: z.RefinementCtx) {
   if (v.vaccineName.trim() === '') {
-    ctx.addIssue({ code: 'custom', path: ['vaccineName'], message: 'Zgjidhni ose shkruani vaksinën' });
+    ctx.addIssue({ code: 'custom', path: ['vaccineName'], message: sq.validation.health.vaccineName });
   }
   if (v.nextDueDate && v.nextDueDate < v.recordDate) {
-    ctx.addIssue({ code: 'custom', path: ['nextDueDate'], message: 'Afati i radhës nuk mund të jetë para datës së dhënies' });
+    ctx.addIssue({ code: 'custom', path: ['nextDueDate'], message: sq.validation.health.nextDueBeforeGiven });
   }
 }
 
 export const healthRecordFormSchema = z.object(healthShape).superRefine((v, ctx) => {
   if ((v.cowId === null) === (v.flockId === null)) {
-    ctx.addIssue({ code: 'custom', path: ['cowId'], message: 'Zgjidhni një lopë ose një tufë' });
+    ctx.addIssue({ code: 'custom', path: ['cowId'], message: sq.validation.health.animal });
   }
   if (v.kind === 'VACCINATION') refineVaccine(v, ctx);
   else if (v.diagnosis.trim() === '') {
-    ctx.addIssue({ code: 'custom', path: ['diagnosis'], message: 'Shkruani problemin ose diagnozën' });
+    ctx.addIssue({ code: 'custom', path: ['diagnosis'], message: sq.validation.health.diagnosis });
   }
 });
 export type HealthRecordFormValues = z.infer<typeof healthRecordFormSchema>;
@@ -76,13 +77,13 @@ export const bulkVaccinationSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.mode === 'IDS' && v.cowIds.length === 0) {
-      ctx.addIssue({ code: 'custom', path: ['cowIds'], message: 'Zgjidhni të paktën një lopë' });
+      ctx.addIssue({ code: 'custom', path: ['cowIds'], message: sq.validation.health.chooseCow });
     }
     if (v.mode === 'CATEGORY' && !v.category) {
-      ctx.addIssue({ code: 'custom', path: ['category'], message: 'Zgjidhni kategorinë' });
+      ctx.addIssue({ code: 'custom', path: ['category'], message: sq.validation.health.chooseCategory });
     }
     if (v.mode === 'LOCATION' && !v.locationId) {
-      ctx.addIssue({ code: 'custom', path: ['locationId'], message: 'Zgjidhni stallën' });
+      ctx.addIssue({ code: 'custom', path: ['locationId'], message: sq.validation.health.chooseStall });
     }
     refineVaccine({ kind: 'VACCINATION', ...v }, ctx);
   });
@@ -102,13 +103,13 @@ export const healthListQuerySchema = z.object({
 export type HealthListQuery = z.infer<typeof healthListQuerySchema>;
 
 export const vaccineTemplateSchema = z.object({
-  name: z.string().trim().min(1, 'Shkruani emrin e vaksinës').max(120, 'Emri mund të ketë më së shumti 120 shkronja'),
+  name: z.string().trim().min(1, sq.validation.health.templateName).max(120, sq.validation.health.templateNameMax(120)),
   species: z.enum(SPECIES),
   repeatIntervalDays: z
-    .number({ error: 'Shkruani numrin e ditëve' })
-    .int('Shkruani një numër të plotë')
-    .min(1, 'Minimumi 1 ditë')
-    .max(3650, 'Maksimumi 3650 ditë')
+    .number({ error: sq.validation.health.intervalDays })
+    .int(sq.validation.integer)
+    .min(1, sq.validation.health.intervalMin)
+    .max(3650, sq.validation.health.intervalMax)
     .nullable(),
   notes: text(300),
 });
@@ -124,6 +125,6 @@ export type DocumentMetaValues = z.infer<typeof documentMetaSchema>;
 
 /** Editing an existing document needs a title. */
 export const documentEditSchema = documentMetaSchema.extend({
-  title: z.string().trim().min(1, 'Shkruani titullin').max(160, 'Titulli mund të ketë më së shumti 160 shkronja'),
+  title: z.string().trim().min(1, sq.validation.health.documentTitle).max(160, sq.validation.health.documentTitleMax(160)),
 });
 export type DocumentEditValues = z.infer<typeof documentEditSchema>;

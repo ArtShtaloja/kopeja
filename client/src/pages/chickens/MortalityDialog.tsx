@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { mortalitySchema, todayIso, type FlockDTO, type MortalityValues } from '@kopeja/shared';
+import { mortalitySchema, sq, todayIso, type FlockDTO, type MortalityValues } from '@kopeja/shared';
 import { DateInput } from '@/components/shared/DateInput';
 import { FormField } from '@/components/shared/FormField';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,7 @@ export function MortalityDialog({ flock, open, onOpenChange }: Props) {
       void qc.invalidateQueries({ queryKey: keys.mortality(flock.id) });
       void qc.invalidateQueries({ queryKey: keys.flocks });
       void qc.invalidateQueries({ queryKey: keys.dashboard });
-      toast.success(`U regjistrua: ${birdCount(v.count)}. Numri aktual tani është ${updated.currentCount}.`);
+      toast.success(sq.flocks.mortality.dialog.saved(birdCount(v.count), updated.currentCount));
       reset(empty());
       onOpenChange(false);
     },
@@ -57,15 +57,15 @@ export function MortalityDialog({ flock, open, onOpenChange }: Props) {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl">Regjistro ngordhje</DialogTitle>
+          <DialogTitle className="font-heading text-xl">{sq.flocks.mortality.dialog.title}</DialogTitle>
           <DialogDescription>
-            Aktualisht në tufë: {birdCount(flock.currentCount)}. Numri aktual zvogëlohet vetë.
+            {sq.flocks.mortality.dialog.description(birdCount(flock.currentCount))}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit((v) => add.mutate(v))} noValidate className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Data" htmlFor="m-date" required error={errors.date?.message}>
+            <FormField label={sq.flocks.mortality.dialog.date} htmlFor="m-date" required error={errors.date?.message}>
               <Controller
                 control={control}
                 name="date"
@@ -74,19 +74,19 @@ export function MortalityDialog({ flock, open, onOpenChange }: Props) {
                 )}
               />
             </FormField>
-            <FormField label="Sa pula ngordhën" htmlFor="m-count" required error={errors.count?.message}>
+            <FormField label={sq.flocks.mortality.dialog.count.label} htmlFor="m-count" required error={errors.count?.message}>
               <Controller
                 control={control}
                 name="count"
                 render={({ field }) => (
-                  <CountInput id="m-count" value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.count} placeholder="p.sh. 3" />
+                  <CountInput id="m-count" value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.count} placeholder={sq.flocks.mortality.dialog.count.placeholder} />
                 )}
               />
             </FormField>
           </div>
 
-          <FormField label="Shkaku (opsional)" htmlFor="m-cause" error={errors.cause?.message}>
-            <Input id="m-cause" autoComplete="off" placeholder="Shkruani ose zgjidhni më poshtë" {...register('cause')} />
+          <FormField label={sq.flocks.mortality.dialog.cause.label} htmlFor="m-cause" error={errors.cause?.message}>
+            <Input id="m-cause" autoComplete="off" placeholder={sq.flocks.mortality.dialog.cause.placeholder} {...register('cause')} />
             <div className="flex flex-wrap gap-2 pt-1.5">
               {MORTALITY_CAUSES.map((c) => (
                 <button
@@ -108,11 +108,11 @@ export function MortalityDialog({ flock, open, onOpenChange }: Props) {
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="lg" disabled={add.isPending} onClick={() => onOpenChange(false)}>
-              Anulo
+              {sq.flocks.mortality.dialog.cancel}
             </Button>
             <Button type="submit" size="lg" disabled={add.isPending}>
               {add.isPending && <Loader2 className="animate-spin" />}
-              Ruaj
+              {sq.flocks.mortality.dialog.save}
             </Button>
           </DialogFooter>
         </form>

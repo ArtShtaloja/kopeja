@@ -9,16 +9,28 @@ The interface is entirely in Albanian; code, comments and this README are in Eng
 
 ```
 Kopeja/
-├─ shared/   zod schemas, enums, Albanian labels, date/age helpers and API types (used by both sides)
+├─ shared/   zod schemas, enums, date/age/breeding helpers, API types, and ALL Albanian text (used by both sides)
+│  └─ src/i18n/sq.ts   every UI text, validation message, API message and label in one file
 ├─ server/   Express API
-│  ├─ prisma/    schema.prisma, migrations/, seed.ts
-│  ├─ scripts/   create-user.ts, reset-password.ts
+│  ├─ prisma/    schema.prisma, migrations/, seed.ts (+ seed-parts/)
+│  ├─ scripts/   create-user, reset-password, restore, audit-routes, make-icons
 │  ├─ uploads/   private files (git-ignored, never served statically)
-│  └─ src/       app, routes, middleware, session store, image processing
-└─ client/   React app (landing page, login, protected app)
+│  └─ src/       app, routes, middleware, session store, images/PDF/Excel/QR, reminders and breeding logic
+└─ client/   React app (landing page, login, protected app, home-screen manifest)
 ```
 
 This app is built to run **locally on your own computer** (no hosting or deployment).
+
+## What the app does
+
+- **Lopët / Pulat:** profiles, photos (also from the phone camera), search, filters, archive, QR code and a PDF record per animal.
+- **Shëndeti:** vaccines, treatments and vet visits with documents (JPG, PNG, iPhone HEIC, PDF), bulk vaccination, withdrawal periods (karenca) and overdue / upcoming vaccine lists.
+- **Ushqimi:** feed types, feeding plans (with history), assignment to cows, categories, stalls and flocks, estimated daily and monthly feed needs and cost.
+- **Qumështi / Vezët / Pesha:** fast phone entry screens, charts, monthly totals, laying rate, weight gain.
+- **Riprodhimi:** heat, insemination, pregnancy check and calving with automatic dates (calving = insemination + 283 days, dry-off 60 days before, next heat 21 days after the last heat or insemination) and one-tap calf profiles.
+- **Paneli:** today's reminders (with "done" and "snooze"), today's milk and eggs, quick actions, charts.
+- **Cilësimet:** farm profile, password, stalls, breeds, vaccines, feed types, Excel export, full backup.
+- **Printo etiketat:** an A4 sheet of QR labels.
 
 ## Requirements
 
@@ -46,7 +58,9 @@ npm run db:deploy        # or `npm run db:migrate` while developing schema chang
 # 5. Create the owner account (there is no public sign-up)
 npm run create-user
 
-# 6. (optional) Load realistic demo data: ~30 cows and 3 flocks
+# 6. (optional) Load realistic demo data (demo@kopeja.local / Demo12345!): ~30 cows across all categories with family
+#    links, pregnant / dry / in heat / sold cows, 3 flocks, overdue and upcoming vaccines, a treatment under withdrawal,
+#    feeding plans, and months of milk, eggs and weights, so every page and every dashboard reminder has something to show
 npm run seed
 ```
 
@@ -68,6 +82,9 @@ Open <http://localhost:5173>, press **Hyr**, and log in.
 | `npm run create-user` | Interactive: creates a user (email, owner name, farm name, password). Flags: `-- --email a@b.com --password '...' --name 'Owner' --farm 'Farm'` |
 | `npm run reset-password` | Interactive: sets a new password and signs the user out everywhere. Flags: `-- --email a@b.com --password '...'` |
 | `npm run seed` | Creates/resets the demo user `demo@kopeja.local` (password `Demo12345!`) and fills it with demo cows, flocks, stalls and photos. To fill an existing account instead: `npm run seed -- --email you@example.com --reset` (wipes that account's animals first) |
+| `npm run seed -- --large` | Creates a separate account `large@kopeja.local` (password `Demo12345!`) with ~1,500 cows, 40 flocks and months of milk/egg data, to check that everything stays fast. The demo account is not touched |
+| `npm run restore <backup.zip>` | Restores a backup made in Cilësimet → "Shkarko kopjen rezervë" (data + uploaded files). **Replaces** the current data of that account; it asks you to type `REPLACE` first (add `-- --yes` to skip) |
+| `npm run audit` | Security audit: every API route must require login, and no route may touch another user's data |
 | `npm run db:migrate` | Create + apply a Prisma migration after editing `server/prisma/schema.prisma` |
 | `npm run db:deploy` | Apply existing migrations (use on a fresh database) |
 | `npm run typecheck` | TypeScript check for shared, server and client |
@@ -95,12 +112,47 @@ The API only listens on this computer. Your phone always talks to the web app on
 Everything works through the one forwarded port: the app only uses relative `/api/...` URLs, Vite accepts
 `*.devtunnels.ms` hosts, hot reload works over the tunnel, and photo uploads and downloads go through the same port.
 
+## QR codes
+
+QR codes open the animal's profile at `APP_URL` (the person scanning still has to log in). Set `APP_URL` in `.env` to an address
+your phone can open: your computer's Wi-Fi address (printed when you run `npm run dev`) or your dev tunnel address.
+While `APP_URL` points to `localhost`, the print page warns you that phones cannot use the codes.
+
+## Backup and restore
+
+Cilësimet → **Shkarko kopjen rezervë** downloads one ZIP with all data and all uploaded files. To restore it:
+
+```bash
+npm run restore ~/Downloads/kopeja-kopje-rezerve-2026-11-19.zip
+```
+
+This **replaces** all current data of that account, so it asks you to type `REPLACE`. It restores into the account whose email is
+in the backup (created if missing; set its password with `npm run reset-password`). Restore into the same database the backup came from
+or an empty one.
+
+## Albanian text
+
+All user-facing text lives in **one file**: `shared/src/i18n/sq.ts` (UI, labels, validation messages, API messages, PDF/Excel
+texts). Fix a word there and it changes everywhere. Components read it as `sq.health.xyz`; the server uses the same file for
+its error messages.
+
+## Add to the phone's home screen
+
+Open the app on your phone, then in Safari choose *Share → Add to Home Screen*, or in Chrome *⋮ → Add to Home screen*.
+The app has a manifest and icons (name "Kopeja") and opens like a normal app, with shortcuts for recording milk and eggs.
+
+## Time zone
+
+All "today" logic (reminders, withdrawal periods, due dates, ages, the greeting) uses **Europe/Belgrade**, whatever time zone the
+computer or phone is set to.
+
 ## Security notes
 
 - Passwords are hashed with bcrypt. Sessions live in the `sessions` MySQL table and are sent as `httpOnly`, `SameSite=Lax` cookies.
 - Login attempts are rate-limited (10 failed attempts per 15 minutes per client address). Helmet is enabled, and requests that change data must come from the app's own origin (or `APP_URL` / `TUNNEL_URL` / a `*.devtunnels.ms` tunnel).
 - Every table (except `users`) has a `user_id` column and every query filters by the logged-in user.
-- Uploads (JPG, PNG, HEIC → converted to JPG, max 15 MB) are validated by their real file signature, stored in `server/uploads/<userId>/…` and served **only** through authenticated routes (`/api/files/...`) that check ownership. Thumbnails are generated with sharp.
+- Uploads (JPG, PNG, HEIC → converted to JPG, and PDF; max 15 MB) are validated by their real file signature, stored in `server/uploads/<userId>/…` and served **only** through authenticated routes (`/api/files/...`, `/api/documents/...`) that check ownership. Thumbnails are generated with sharp. A document attached to many records (bulk vaccination) is stored once and deleted only with its last record.
+- `npm run audit` proves it: every API route answers 401 without a login, no route lets one user read or change another user's data, every write route rejects invalid input, and `/uploads` is not reachable.
 - Animals are never permanently deleted: sold/dead/slaughtered cows go to the archive ("Arkiva") and flocks can be archived.
 
 ## Troubleshooting
@@ -109,5 +161,7 @@ Everything works through the one forwarded port: the app only uses relative `/ap
   was deleted or is stale (for example after a second Vite process or a config change while the app was running).
   Stop the app and run `npm run dev:clean`, then reload the page (hard reload on the phone).
 - **`Can't reach database server`** – check the port in `DATABASE_URL` (`mysql -u root -e "SHOW VARIABLES LIKE 'port'"`).
+- **Port 5173 is already in use** – another copy of the app is running. Stop it (or the other program); the app uses a fixed port so that phones and tunnels always find it.
+- **QR codes do not open on the phone** – set `APP_URL` in `.env` to the Wi-Fi or tunnel address (see *QR codes*) and restart.
 - **Forgot the password** – run `npm run reset-password`.
 - **npm warns about install scripts** – npm 11 asks before running package install scripts. The app works without approving them; Prisma downloads its engine on `prisma generate`.

@@ -152,7 +152,7 @@ export async function seedHealth(ctx: SeedCtx): Promise<void> {
   });
   const flockPaper = await storeImage(
     userId, 'docs',
-    await sharp(Buffer.from(paperSvg('FLETE SHENDETESORE', ['Tufa: Kokoshnjarja 1', 'Newcastle - lot NC-771', 'Veterineri: Dr. Besnik Krasniqi']))).png().toBuffer(),
+    await sharp(Buffer.from(paperSvg('FLETE SHENDETESORE', ['Tufa: Koteci 1', 'Newcastle - lot NC-771', 'Veterineri: Dr. Besnik Krasniqi']))).png().toBuffer(),
   );
   await prisma.document.create({
     data: {

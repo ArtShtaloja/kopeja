@@ -1,5 +1,5 @@
 import { Controller, useFormContext, type UseFormReturn } from 'react-hook-form';
-import { STATUS_LABELS, todayIso, toOptions, type CowStatusValues } from '@kopeja/shared';
+import { STATUS_LABELS, sq, todayIso, toOptions, type CowStatusValues } from '@kopeja/shared';
 import { DateInput } from '@/components/shared/DateInput';
 import { FormField } from '@/components/shared/FormField';
 import { SegmentedChoice } from '@/components/shared/SegmentedChoice';
@@ -22,13 +22,13 @@ export function StatusFields({ idPrefix = '' }: { idPrefix?: string }) {
 
   return (
     <div className="space-y-5">
-      <FormField label="Statusi" error={errors.status?.message}>
+      <FormField label={sq.cows.status.label} error={errors.status?.message}>
         <Controller
           control={control}
           name="status"
           render={({ field }) => (
             <SegmentedChoice
-              aria-label="Statusi"
+              aria-label={sq.cows.status.label}
               columns="grid-cols-2 sm:grid-cols-4"
               value={field.value}
               onChange={(v) => {
@@ -45,11 +45,13 @@ export function StatusFields({ idPrefix = '' }: { idPrefix?: string }) {
       {status !== 'ACTIVE' && (
         <div className="space-y-5 rounded-2xl border border-earth-200 bg-earth-100/50 p-4">
           <p className="text-sm font-medium text-earth-800">
-            Kur një lopë nuk është më aktive, ajo kalon në <strong>Arkivë</strong> (nuk fshihet kurrë).
+            {sq.cows.status.noteBefore}
+            <strong>{sq.cows.status.noteStrong}</strong>
+            {sq.cows.status.noteAfter}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
-              label={status === 'SOLD' ? 'Data e shitjes' : status === 'DEAD' ? 'Data e ngordhjes' : 'Data e therjes'}
+              label={sq.cows.status.date[status as 'SOLD' | 'DEAD' | 'SLAUGHTERED']}
               htmlFor={`${idPrefix}statusDate`}
               required
               error={errors.statusDate?.message}
@@ -70,21 +72,15 @@ export function StatusFields({ idPrefix = '' }: { idPrefix?: string }) {
               />
             </FormField>
             {status === 'SOLD' && (
-              <FormField label="Çmimi i shitjes" htmlFor={`${idPrefix}salePrice`} error={errors.salePrice?.message}>
+              <FormField label={sq.cows.status.salePrice} htmlFor={`${idPrefix}salePrice`} error={errors.salePrice?.message}>
                 <MoneyInput id={`${idPrefix}salePrice`} {...register('salePrice')} />
               </FormField>
             )}
           </div>
-          <FormField label="Arsyeja" htmlFor={`${idPrefix}statusReason`} error={errors.statusReason?.message}>
+          <FormField label={sq.cows.status.reason} htmlFor={`${idPrefix}statusReason`} error={errors.statusReason?.message}>
             <Input
               id={`${idPrefix}statusReason`}
-              placeholder={
-                status === 'SOLD'
-                  ? 'P.sh. shitur te blegtori…'
-                  : status === 'DEAD'
-                    ? 'P.sh. sëmundje, aksident…'
-                    : 'P.sh. për mish, festë…'
-              }
+              placeholder={sq.cows.status.reasonPlaceholder[status as 'SOLD' | 'DEAD' | 'SLAUGHTERED']}
               {...register('statusReason')}
             />
           </FormField>

@@ -1,0 +1,21 @@
+{
+  "name": "Kopeja",
+  "short_name": "Kopeja",
+  "description": "Menaxhimi i fermës: lopët, pulat, vaksinat dhe prodhimi.",
+  "lang": "sq",
+  "start_url": "/paneli",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f4ea",
+  "theme_color": "#1f4d36",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Regjistro qumështin", "url": "/lopet/qumeshti/regjistro", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Regjistro vezët", "url": "/pulat/vezet/regjistro", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cowStatusSchema, type CowDetail, type CowStatusValues } from '@kopeja/shared';
+import { cowStatusSchema, sq, type CowDetail, type CowStatusValues } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -45,7 +45,7 @@ export function StatusDialog({ cow, open, onOpenChange }: Props) {
       void qc.invalidateQueries({ queryKey: ['cows', 'list'] });
       void qc.invalidateQueries({ queryKey: keys.cowEvents(cow.id) });
       void qc.invalidateQueries({ queryKey: keys.dashboard });
-      toast.success(updated.status === 'ACTIVE' ? 'Lopa u riaktivizua.' : 'Statusi u ndryshua. Lopa kaloi në Arkivë.');
+      toast.success(updated.status === 'ACTIVE' ? sq.cows.status.dialog.reactivated : sq.cows.status.dialog.archived);
       onOpenChange(false);
     },
     onError: (err) => {
@@ -57,10 +57,9 @@ export function StatusDialog({ cow, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={(o) => !save.isPending && onOpenChange(o)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Ndrysho statusin</DialogTitle>
+          <DialogTitle>{sq.cows.status.dialog.title}</DialogTitle>
           <DialogDescription>
-            {cow.name ? `${cow.name} · ` : ''}
-            {cow.earTag}. Lopët jo aktive ruhen në Arkivë dhe nuk fshihen kurrë.
+            {sq.cows.status.dialog.description(cow.name ? `${cow.name} · ${cow.earTag}` : cow.earTag)}
           </DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
@@ -68,11 +67,11 @@ export function StatusDialog({ cow, open, onOpenChange }: Props) {
             <StatusFields idPrefix="dlg-" />
             <DialogFooter className="gap-2 sm:gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={save.isPending}>
-                Anulo
+                {sq.cows.status.dialog.cancel}
               </Button>
               <Button type="submit" disabled={save.isPending}>
                 {save.isPending && <Loader2 className="animate-spin" />}
-                Ruaj
+                {sq.cows.status.dialog.save}
               </Button>
             </DialogFooter>
           </form>

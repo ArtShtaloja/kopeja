@@ -1,19 +1,20 @@
 import { z } from 'zod';
+import { sq } from '../i18n/sq';
 import '../zod-sq';
 import { isValidIsoDate } from '../dates';
 
 /** Short free-text field. Empty string means "not set". */
 export const text = (max: number) =>
-  z.string().trim().max(max, `Mund të ketë më së shumti ${max} shkronja`);
+  z.string().trim().max(max, sq.validation.maxChars(max));
 
 /** ISO date "YYYY-MM-DD" that must be present. */
-export const requiredDate = (message = 'Shkruani një datë të vlefshme') =>
+export const requiredDate = (message: string = sq.validation.date.invalid) =>
   z.string().refine((s) => isValidIsoDate(s), message);
 
 /** ISO date or empty string. */
 export const optionalDate = z
   .string()
-  .refine((s) => s === '' || isValidIsoDate(s), 'Shkruani një datë të vlefshme');
+  .refine((s) => s === '' || isValidIsoDate(s), sq.validation.date.invalid);
 
 /** Money typed by a person: "" or "1250" or "1250,50" or "1250.5". */
 export const moneyText = z
@@ -21,7 +22,7 @@ export const moneyText = z
   .trim()
   .refine(
     (s) => s === '' || /^\d{1,7}([.,]\d{1,2})?$/.test(s),
-    'Shkruani një shumë të vlefshme, p.sh. 1250 ose 1250,50',
+    sq.validation.money,
   );
 
 /** "" -> null, "1250,5" -> 1250.5 */

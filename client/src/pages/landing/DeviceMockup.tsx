@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { sq } from '@kopeja/shared';
 import { cn } from '@/lib/utils';
 import { EarTag } from './EarTag';
 import { LaptopDashboard, PhoneDashboard } from './MiniDashboard';
@@ -69,7 +70,7 @@ export function DeviceCluster({ className }: { className?: string }) {
   return (
     <div
       role="img"
-      aria-label="Paneli i Kopejas në kompjuter dhe në telefon"
+      aria-label={sq.landing.mock.deviceLabel}
       className={cn('relative w-full', className)}
       style={{ aspectRatio: '1 / 0.8' }}
     >

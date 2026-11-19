@@ -1,4 +1,5 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
+import { sq } from '@kopeja/shared';
 import { ApiError } from './api';
 
 /** Shows server-side field errors (Albanian) under the matching form fields. Returns true if any were mapped. */
@@ -13,7 +14,7 @@ export function applyServerErrors<T extends FieldValues>(err: unknown, setError:
   return mapped;
 }
 
-export function errorMessage(err: unknown, fallback = 'Ndodhi një gabim. Provoni përsëri.'): string {
+export function errorMessage(err: unknown, fallback: string = sq.common.network.genericError): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 

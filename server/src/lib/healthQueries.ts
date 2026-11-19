@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { addDays, diffDays, type AnimalRef, type DueVaccineDTO, type WithdrawalDTO, type WithdrawalProduct } from '@kopeja/shared';
 import { prisma } from '../db';
 import { dateOut } from './serialize';
+import { sq } from '@kopeja/shared';
 
 /**
  * Active animals only: cows that are not sold/dead/slaughtered, flocks that are not archived and
@@ -114,7 +115,7 @@ export async function dueVaccines(
     items.push({
       recordId: r.record_id,
       animal,
-      vaccineName: r.vaccine_name ?? 'Vaksinë',
+      vaccineName: r.vaccine_name ?? sq.common.defaults.vaccine,
       nextDueDate: due,
       daysUntil: diffDays(today, due),
     });

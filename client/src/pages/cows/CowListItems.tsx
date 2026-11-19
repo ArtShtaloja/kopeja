@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, MapPin, Minus } from 'lucide-react';
-import { formatAge, type CowListItem, type CowSortField } from '@kopeja/shared';
+import { formatAge, sq, type CowListItem, type CowSortField } from '@kopeja/shared';
 import { CategoryBadge, StatusBadge } from '@/components/shared/badges';
 import { CowBadges } from '@/components/shared/CowBadges';
 import { PhotoThumb } from '@/components/shared/PhotoThumb';
@@ -34,32 +34,28 @@ function SelectBox({
   onToggle: () => void;
   label: string;
 }) {
+  // The whole 44px square is the tap target; the visible box inside it is 24px.
   return (
-    <span
-      className="grid size-11 shrink-0 place-items-center"
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={state}
+      aria-label={label}
       onClick={(e) => {
         e.stopPropagation();
+        e.preventDefault();
+        onToggle();
       }}
+      className="group grid size-11 shrink-0 place-items-center rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={state}
-        aria-label={label}
-        onClick={(e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          onToggle();
-        }}
-        className={`grid size-6 place-items-center rounded-md border-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-          state
-            ? 'border-forest-700 bg-forest-700 text-white'
-            : 'border-input bg-card hover:border-forest-400'
+      <span
+        className={`grid size-6 place-items-center rounded-md border-2 transition-colors group-hover:border-forest-400 ${
+          state ? 'border-forest-700 bg-forest-700 text-white' : 'border-input bg-card'
         }`}
       >
         {state === 'mixed' ? <Minus className="size-4" strokeWidth={3} /> : state ? <Check className="size-4" strokeWidth={3} /> : null}
-      </button>
-    </span>
+      </span>
+    </button>
   );
 }
 
@@ -122,18 +118,18 @@ export function CowTable({ items, sort, order, onSort, selection }: TableProps) 
               <TableHead className="w-14 pr-0 pl-1.5">
                 <SelectBox
                   state={headState}
-                  label="Zgjidh ose hiq të gjitha lopët e kësaj faqeje"
+                  label={sq.cows.table.selectPage}
                   onToggle={() => selection.setMany(selectableIds, headState !== true)}
                 />
               </TableHead>
             )}
-            <TableHead className="w-20">Foto</TableHead>
-            <SortHead field="earTag" label="Numri i vathës" sort={sort} order={order} onSort={onSort} />
-            <SortHead field="name" label="Emri" sort={sort} order={order} onSort={onSort} />
-            <SortHead field="category" label="Kategoria" sort={sort} order={order} onSort={onSort} />
-            <SortHead field="age" label="Mosha" sort={sort} order={order} onSort={onSort} />
-            <TableHead className="hidden lg:table-cell">Vendndodhja</TableHead>
-            <SortHead field="status" label="Statusi" sort={sort} order={order} onSort={onSort} />
+            <TableHead className="w-20">{sq.cows.table.photo}</TableHead>
+            <SortHead field="earTag" label={sq.cows.table.earTag} sort={sort} order={order} onSort={onSort} />
+            <SortHead field="name" label={sq.cows.table.name} sort={sort} order={order} onSort={onSort} />
+            <SortHead field="category" label={sq.cows.table.category} sort={sort} order={order} onSort={onSort} />
+            <SortHead field="age" label={sq.cows.table.age} sort={sort} order={order} onSort={onSort} />
+            <TableHead className="hidden lg:table-cell">{sq.cows.table.location}</TableHead>
+            <SortHead field="status" label={sq.cows.table.status} sort={sort} order={order} onSort={onSort} />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -151,7 +147,7 @@ export function CowTable({ items, sort, order, onSort, selection }: TableProps) 
                     {selectable && (
                       <SelectBox
                         state={selected}
-                        label={`Zgjidh ${titleOf(c)}`}
+                        label={sq.cows.table.select(titleOf(c))}
                         onToggle={() => selection.toggle(c.id)}
                       />
                     )}
@@ -206,7 +202,7 @@ export function CowCards({ items, selection }: { items: CowListItem[]; selection
           >
             {selectable && (
               <div className="pl-1.5">
-                <SelectBox state={selected} label={`Zgjidh ${titleOf(c)}`} onToggle={() => selection.toggle(c.id)} />
+                <SelectBox state={selected} label={sq.cows.table.select(titleOf(c))} onToggle={() => selection.toggle(c.id)} />
               </div>
             )}
             <Link

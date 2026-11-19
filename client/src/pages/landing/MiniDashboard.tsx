@@ -16,6 +16,7 @@ import {
   Syringe,
   Wheat,
 } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { cn } from '@/lib/utils';
 import { LogoMark } from './Logo';
 
@@ -24,26 +25,23 @@ import { LogoMark } from './Logo';
  * and scaled by <Scaled> in DeviceMockup, so it looks the same at every width.
  */
 
+const M = sq.landing.mock;
+
+/** Numbers, colours and icons stay here; every word comes from sq.landing.mock. */
 export const CATEGORY_DEMO = [
-  { label: 'Lopë', n: 16, bar: 'bg-forest-700' },
-  { label: 'Mëshqerra', n: 5, bar: 'bg-forest-400' },
-  { label: 'Viça', n: 6, bar: 'bg-earth-400' },
-  { label: 'Dema', n: 1, bar: 'bg-earth-700' },
+  { label: M.categories[0], n: 16, bar: 'bg-forest-700' },
+  { label: M.categories[1], n: 5, bar: 'bg-forest-400' },
+  { label: M.categories[2], n: 6, bar: 'bg-earth-400' },
+  { label: M.categories[3], n: 1, bar: 'bg-earth-700' },
 ] as const;
 
-export const REMINDER_DEMO = [
-  { icon: Syringe, title: 'Vaksina BVD për 6 lopë', when: 'Nesër', hot: true },
-  { icon: Baby, title: 'Pjellje e pritshme: Zana (0388)', when: '02.12.2026', hot: false },
-  { icon: Stethoscope, title: 'Kontrolli i veterinerit', when: '24.11.2026', hot: false },
-  { icon: Wheat, title: 'Ushqim i ri për tufën 2', when: 'Sot', hot: true },
-] as const;
+const REMINDER_ICONS = [Syringe, Baby, Stethoscope, Wheat] as const;
+const REMINDER_HOT = [true, false, false, true] as const;
 
-const RECENT_DEMO = [
-  { tag: '0431', title: 'Dielli', sub: 'Viç · Simental · 3 muaj', tone: 0 },
-  { tag: '0429', title: 'Lule', sub: 'Mëshqerrë · Holstein · 1 vjeç 2 muaj', tone: 1 },
-  { tag: 'Tufa 3', title: 'Lohmann Brown', sub: '420 pula · Kotec A', tone: 2 },
-  { tag: '0425', title: 'Mira', sub: 'Lopë · Brown Swiss · 4 vjeç', tone: 0 },
-] as const;
+export const REMINDER_DEMO = M.reminders.map((r, i) => ({ icon: REMINDER_ICONS[i]!, title: r.title, when: r.when, hot: REMINDER_HOT[i]! }));
+
+const RECENT_TONES = [0, 1, 2, 0] as const;
+const RECENT_DEMO = M.recent.map((r, i) => ({ ...r, tone: RECENT_TONES[i]! }));
 
 /** A small pasture illustration standing in for an animal photo. */
 export function Thumb({ tone = 0, className }: { tone?: number; className?: string }) {
@@ -102,14 +100,8 @@ function Sparkline() {
   );
 }
 
-const NAV_DEMO = [
-  { icon: LayoutDashboard, label: 'Paneli' },
-  { icon: Beef, label: 'Lopët' },
-  { icon: Bird, label: 'Pulat' },
-  { icon: HeartPulse, label: 'Shëndeti' },
-  { icon: ClipboardList, label: 'Ushqimi' },
-  { icon: Settings, label: 'Cilësimet' },
-] as const;
+const NAV_ICONS = [LayoutDashboard, Beef, Bird, HeartPulse, ClipboardList, Settings] as const;
+const NAV_DEMO = M.nav.map((label, i) => ({ icon: NAV_ICONS[i]!, label }));
 
 /** Laptop-sized dashboard, designed at 936 x 580. */
 export function LaptopDashboard() {
@@ -135,23 +127,23 @@ export function LaptopDashboard() {
           ))}
         </nav>
         <div className="mt-auto rounded-xl bg-sidebar-accent/70 px-3 py-2.5 text-[12px] leading-snug text-sidebar-foreground/85">
-          Ferma Dukagjini
-          <div className="text-sidebar-foreground/60">19.11.2026</div>
+          {M.farmName}
+          <div className="text-sidebar-foreground/60">{M.farmDate}</div>
         </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col gap-4 px-7 py-6">
         <div className="flex items-center justify-between">
           <div>
-            <div className="font-heading text-[28px] leading-none font-semibold">Paneli</div>
-            <div className="mt-1.5 text-[13px] text-muted-foreground">Çfarë ndodh sot në fermë</div>
+            <div className="font-heading text-[28px] leading-none font-semibold">{M.dashboardTitle}</div>
+            <div className="mt-1.5 text-[13px] text-muted-foreground">{M.dashboardSubtitle}</div>
           </div>
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-[190px] items-center gap-2 rounded-xl border border-input bg-card px-3 text-[13px] text-muted-foreground">
-              <Search className="size-4" /> Kërko vathën ose emrin
+              <Search className="size-4" /> {M.searchPlaceholder}
             </div>
             <div className="grid size-9 place-items-center rounded-full bg-forest-700 text-[13px] font-semibold text-primary-foreground">
-              FD
+              {M.farmInitials}
             </div>
           </div>
         </div>
@@ -159,23 +151,19 @@ export function LaptopDashboard() {
         <div className="grid grid-cols-3 gap-3.5">
           <Card className="p-4">
             <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              <Beef className="size-4 text-forest-700" /> Lopë aktive
+              <Beef className="size-4 text-forest-700" /> {M.activeCows}
             </div>
             <div className="mt-1 mb-3 font-heading text-[40px] leading-none font-semibold text-forest-800">28</div>
             <CategoryBar />
           </Card>
           <Card className="p-4">
             <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              <Egg className="size-4 text-earth-600" /> Pula
+              <Egg className="size-4 text-earth-600" /> {M.chickens}
             </div>
             <div className="mt-1 font-heading text-[40px] leading-none font-semibold text-forest-800">1.240</div>
-            <div className="mt-2 text-[12px] text-muted-foreground">në 3 tufa</div>
+            <div className="mt-2 text-[12px] text-muted-foreground">{M.inFlocks}</div>
             <div className="mt-4 space-y-1.5 text-[12px]">
-              {[
-                ['Tufa 1 · Kotec A', '420'],
-                ['Tufa 2 · Kotec B', '410'],
-                ['Tufa 3 · Kotec A', '410'],
-              ].map(([a, b]) => (
+              {M.flockRows.map(([a, b]) => (
                 <div key={a} className="flex justify-between text-muted-foreground">
                   <span>{a}</span>
                   <span className="font-semibold text-foreground">{b}</span>
@@ -185,19 +173,19 @@ export function LaptopDashboard() {
           </Card>
           <Card className="p-4 text-forest-700">
             <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              <Droplets className="size-4 text-forest-700" /> Qumështi sot
+              <Droplets className="size-4 text-forest-700" /> {M.milkToday}
             </div>
             <div className="mt-1 font-heading text-[40px] leading-none font-semibold text-forest-800">
-              412 <span className="text-[16px] font-medium text-muted-foreground">litra</span>
+              412 <span className="text-[16px] font-medium text-muted-foreground">{M.liters}</span>
             </div>
             <Sparkline />
-            <div className="mt-1 text-[12px] text-muted-foreground">7 ditët e fundit</div>
+            <div className="mt-1 text-[12px] text-muted-foreground">{M.last7Days}</div>
           </Card>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[1.25fr_1fr] gap-3.5">
           <Card className="p-4">
-            <div className="mb-2.5 text-[15px] font-semibold">Kujtesat</div>
+            <div className="mb-2.5 text-[15px] font-semibold">{M.remindersTitle}</div>
             <ul className="space-y-1.5">
               {REMINDER_DEMO.map((r) => (
                 <li key={r.title} className="flex items-center gap-3 rounded-xl bg-muted/70 px-3 py-2">
@@ -218,7 +206,7 @@ export function LaptopDashboard() {
             </ul>
           </Card>
           <Card className="p-4">
-            <div className="mb-2.5 text-[15px] font-semibold">Shtuar së fundmi</div>
+            <div className="mb-2.5 text-[15px] font-semibold">{M.recentTitle}</div>
             <ul className="space-y-2">
               {RECENT_DEMO.map((a) => (
                 <li key={a.tag} className="flex items-center gap-3">
@@ -241,13 +229,8 @@ export function LaptopDashboard() {
 
 /** Phone-sized dashboard, designed at 270 x 580. */
 export function PhoneDashboard() {
-  const bottom = [
-    { icon: LayoutDashboard, label: 'Paneli' },
-    { icon: Beef, label: 'Lopët' },
-    { icon: Bird, label: 'Pulat' },
-    { icon: HeartPulse, label: 'Shëndeti' },
-    { icon: Ellipsis, label: 'Më shumë' },
-  ];
+  const bottomIcons = [LayoutDashboard, Beef, Bird, HeartPulse, Ellipsis];
+  const bottom = M.phoneNav.map((label, i) => ({ icon: bottomIcons[i]!, label }));
   return (
     <div className="flex h-[580px] w-[270px] flex-col overflow-hidden bg-background text-foreground">
       <div className="flex items-center justify-between bg-sidebar px-4 pt-9 pb-3 text-sidebar-foreground">
@@ -259,14 +242,14 @@ export function PhoneDashboard() {
       </div>
 
       <div className="flex-1 space-y-3 overflow-hidden px-3.5 pt-3.5">
-        <div className="font-heading text-[22px] leading-none font-semibold">Paneli</div>
+        <div className="font-heading text-[22px] leading-none font-semibold">{M.dashboardTitle}</div>
         <div className="grid grid-cols-2 gap-2.5">
           <Card className="p-3">
-            <div className="text-[11px] font-medium text-muted-foreground">Lopë aktive</div>
+            <div className="text-[11px] font-medium text-muted-foreground">{M.activeCows}</div>
             <div className="font-heading text-[30px] leading-none font-semibold text-forest-800">28</div>
           </Card>
           <Card className="p-3">
-            <div className="text-[11px] font-medium text-muted-foreground">Pula</div>
+            <div className="text-[11px] font-medium text-muted-foreground">{M.chickens}</div>
             <div className="font-heading text-[30px] leading-none font-semibold text-forest-800">1.240</div>
           </Card>
         </div>
@@ -274,7 +257,7 @@ export function PhoneDashboard() {
           <CategoryBar compact />
         </Card>
         <Card className="p-3">
-          <div className="mb-2 text-[13px] font-semibold">Kujtesat</div>
+          <div className="mb-2 text-[13px] font-semibold">{M.remindersTitle}</div>
           <ul className="space-y-1.5">
             {REMINDER_DEMO.slice(0, 3).map((r) => (
               <li key={r.title} className="flex items-center gap-2">

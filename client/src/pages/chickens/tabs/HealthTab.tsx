@@ -1,8 +1,11 @@
-import { HeartPulse } from 'lucide-react';
 import type { FlockDTO } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { AnimalHealthTab } from '@/pages/health/AnimalHealthTab';
+import type { WithdrawalEntry } from '@/pages/health/healthUtils';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function HealthTab({ flock: _flock }: { flock: FlockDTO }) {
-  return <ComingSoon icon={HeartPulse} title="Shëndeti" description="Vaksinat dhe trajtimet e tufës." />;
+/** Vaccines and treatments of a flock, with the egg / meat withdrawal warning. */
+export function HealthTab({ flock }: { flock: FlockDTO }) {
+  const withdrawals: WithdrawalEntry[] = [];
+  if (flock.withdrawalEggsUntil) withdrawals.push({ product: 'EGGS', until: flock.withdrawalEggsUntil });
+  if (flock.withdrawalMeatUntil) withdrawals.push({ product: 'MEAT', until: flock.withdrawalMeatUntil });
+  return <AnimalHealthTab animal={{ kind: 'flock', id: flock.id, label: flock.name }} withdrawals={withdrawals} />;
 }

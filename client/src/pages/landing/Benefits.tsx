@@ -1,3 +1,4 @@
+import { sq } from '@kopeja/shared';
 import { Container } from './Container';
 import { Reveal } from './Reveal';
 import { useCountUp, useReveal } from './useReveal';
@@ -11,30 +12,15 @@ interface Benefit {
   text: string;
 }
 
-const BENEFITS: Benefit[] = [
-  {
-    count: 0,
-    title: 'fletore të humbura',
-    text: 'Të dhënat ruhen në llogarinë tuaj. Nuk lagen, nuk grisen dhe nuk harrohen në stallë.',
-  },
-  {
-    count: 100,
-    unit: '%',
-    title: 'e dokumenteve në një vend',
-    text: 'Pasaportat, recetat dhe fotot janë të lidhura me kafshën përkatëse.',
-  },
-  {
-    count: 3,
-    unit: ' sek',
-    title: 'për të gjetur një lopë',
-    text: 'Shkruani numrin e vathës ose emrin dhe profili hapet menjëherë, edhe kur keni shumë kafshë.',
-  },
-  {
-    fixed: '24/7',
-    title: 'nga telefoni',
-    text: 'Në stallë, në fushë ose në shtëpi. Mjafton interneti.',
-  },
+/** Numbers and units stay here; the wording comes from sq.landing.benefits. */
+const NUMBERS: Pick<Benefit, 'count' | 'fixed' | 'unit'>[] = [
+  { count: 0 },
+  { count: 100, unit: '%' },
+  { count: 3, unit: sq.landing.benefits.secondsUnit },
+  { fixed: '24/7' },
 ];
+
+const BENEFITS: Benefit[] = sq.landing.benefits.items.map((item, i) => ({ ...NUMBERS[i]!, ...item }));
 
 function Row({ b, active }: { b: Benefit; active: boolean }) {
   const n = useCountUp(b.count ?? 0, active);
@@ -62,10 +48,10 @@ export default function Benefits() {
       <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <Reveal className="max-w-md lg:sticky lg:top-28 lg:self-start">
           <h2 className="text-4xl leading-[1.08] font-semibold text-balance text-forest-900 sm:text-5xl">
-            Më pak merak, më shumë kohë për fermën
+            {sq.landing.benefits.title}
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-forest-900/70">
-            Rregulli nuk është qëllim në vetvete. Qëllimi është të dini gjithmonë ku është çdo gjë.
+            {sq.landing.benefits.intro}
           </p>
         </Reveal>
 

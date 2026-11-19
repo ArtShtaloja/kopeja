@@ -8,6 +8,9 @@ import {
   locationSchema,
   profileSchema,
   vaccineTemplateSchema,
+  feedTypeSchema,
+  parsePricePerKg,
+  type FeedTypeDTO,
   type BreedDTO,
   type LocationDTO,
   type VaccineTemplateDTO,
@@ -15,6 +18,7 @@ import {
 import { prisma } from '../db';
 import { AppError, paramId, uid } from '../lib/http';
 import { toUserDTO } from './auth';
+import { sq } from '@kopeja/shared';
 
 export const settingsRouter = Router();
 
@@ -30,12 +34,12 @@ settingsRouter.post('/password', async (req, res) => {
   const userId = uid(req);
   const input = changePasswordSchema.parse(req.body);
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError(401, 'Duhet të hyni në llogari për të vazhduar.');
+  if (!user) throw new AppError(401, sq.errors.auth.required);
 
   const ok = await bcrypt.compare(input.currentPassword, user.passwordHash);
   if (!ok) {
-    throw new AppError(400, 'Fjalëkalimi aktual nuk është i saktë.', {
-      currentPassword: 'Fjalëkalimi aktual nuk është i saktë',
+    throw new AppError(400, sq.errors.auth.currentPasswordWrong, {
+      currentPassword: sq.errors.auth.currentPasswordWrongField,
     });
   }
   const passwordHash = await bcrypt.hash(input.newPassword, 12);
@@ -67,7 +71,7 @@ async function assertLocationNameFree(userId: number, name: string, exceptId?: n
     where: { userId, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
     select: { id: true },
   });
-  if (clash) throw new AppError(409, 'Ky emër ekziston tashmë.', { name: 'Ky emër ekziston tashmë' });
+  if (clash) throw new AppError(409, sq.errors.settings.nameTaken, { name: sq.errors.settings.nameTakenField });
 }
 
 settingsRouter.post('/locations', async (req, res) => {
@@ -83,7 +87,7 @@ settingsRouter.put('/locations/:id', async (req, res) => {
   const id = paramId(req);
   const { name } = locationSchema.parse(req.body);
   const existing = await prisma.location.findFirst({ where: { id, userId } });
-  if (!existing) throw new AppError(404, 'Vendndodhja nuk u gjet.');
+  if (!existing) throw new AppError(404, sq.errors.settings.locationNotFound);
   await assertLocationNameFree(userId, name, id);
   await prisma.location.update({ where: { id }, data: { name } });
   res.json({ ok: true });
@@ -96,12 +100,12 @@ settingsRouter.delete('/locations/:id', async (req, res) => {
     where: { id, userId },
     include: { _count: { select: { cows: true, flocks: true } } },
   });
-  if (!loc) throw new AppError(404, 'Vendndodhja nuk u gjet.');
+  if (!loc) throw new AppError(404, sq.errors.settings.locationNotFound);
   const used = loc._count.cows + loc._count.flocks;
   if (used > 0) {
     throw new AppError(
       409,
-      `Kjo vendndodhje përdoret nga ${used} kafshë/tufa. Zhvendosini ato më parë, pastaj fshijeni.`,
+      sq.errors.settings.locationInUse(used),
     );
   }
   await prisma.location.delete({ where: { id } });
@@ -123,7 +127,7 @@ settingsRouter.post('/breeds', async (req, res) => {
   const userId = uid(req);
   const { name, species } = breedSchema.parse(req.body);
   const builtIn: readonly string[] = species === 'COW' ? COW_BREEDS : CHICKEN_BREEDS;
-  const dupMessage = 'Kjo racë ekziston tashmë në listë.';
+  const dupMessage = sq.errors.settings.breedTaken;
   if (builtIn.some((b) => b.toLowerCase() === name.toLowerCase())) {
     throw new AppError(409, dupMessage, { name: dupMessage });
   }
@@ -138,7 +142,7 @@ settingsRouter.delete('/breeds/:id', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const r = await prisma.customBreed.deleteMany({ where: { id, userId } });
-  if (!r.count) throw new AppError(404, 'Raca nuk u gjet.');
+  if (!r.count) throw new AppError(404, sq.errors.settings.breedNotFound);
   res.json({ ok: true });
 });
 
@@ -161,7 +165,7 @@ async function assertTemplateNameFree(userId: number, species: 'COW' | 'CHICKEN'
     where: { userId, species, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
     select: { id: true },
   });
-  if (clash) throw new AppError(409, 'Kjo vaksinë ekziston tashmë.', { name: 'Kjo vaksinë ekziston tashmë' });
+  if (clash) throw new AppError(409, sq.errors.settings.templateTaken, { name: sq.errors.settings.templateTakenField });
 }
 
 settingsRouter.post('/vaccine-templates', async (req, res) => {
@@ -179,7 +183,7 @@ settingsRouter.put('/vaccine-templates/:id', async (req, res) => {
   const id = paramId(req);
   const input = vaccineTemplateSchema.parse(req.body);
   const existing = await prisma.vaccineTemplate.findFirst({ where: { id, userId } });
-  if (!existing) throw new AppError(404, 'Vaksina nuk u gjet.');
+  if (!existing) throw new AppError(404, sq.errors.settings.templateNotFound);
   await assertTemplateNameFree(userId, input.species, input.name, id);
   const t = await prisma.vaccineTemplate.update({
     where: { id },
@@ -193,6 +197,67 @@ settingsRouter.delete('/vaccine-templates/:id', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const r = await prisma.vaccineTemplate.deleteMany({ where: { id, userId } });
-  if (!r.count) throw new AppError(404, 'Vaksina nuk u gjet.');
+  if (!r.count) throw new AppError(404, sq.errors.settings.templateNotFound);
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- feed types
+
+function toFeedTypeDTO(t: { id: number; name: string; unit: string; pricePerKg: { toNumber(): number } | null; _count: { planItems: number } }): FeedTypeDTO {
+  return { id: t.id, name: t.name, unit: t.unit, pricePerKg: t.pricePerKg ? t.pricePerKg.toNumber() : null, planCount: t._count.planItems };
+}
+
+settingsRouter.get('/feed-types', async (req, res) => {
+  const rows = await prisma.feedType.findMany({
+    where: { userId: uid(req) },
+    orderBy: { name: 'asc' },
+    include: { _count: { select: { planItems: true } } },
+  });
+  res.json(rows.map(toFeedTypeDTO));
+});
+
+async function assertFeedNameFree(userId: number, name: string, exceptId?: number) {
+  const clash = await prisma.feedType.findFirst({
+    where: { userId, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (clash) throw new AppError(409, sq.errors.settings.feedTaken, { name: sq.errors.settings.feedTakenField });
+}
+
+settingsRouter.post('/feed-types', async (req, res) => {
+  const userId = uid(req);
+  const input = feedTypeSchema.parse(req.body);
+  await assertFeedNameFree(userId, input.name);
+  const t = await prisma.feedType.create({
+    data: { userId, name: input.name, pricePerKg: parsePricePerKg(input.pricePerKg) },
+    include: { _count: { select: { planItems: true } } },
+  });
+  res.status(201).json(toFeedTypeDTO(t));
+});
+
+settingsRouter.put('/feed-types/:id', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const input = feedTypeSchema.parse(req.body);
+  const existing = await prisma.feedType.findFirst({ where: { id, userId }, select: { id: true } });
+  if (!existing) throw new AppError(404, sq.errors.settings.feedNotFound);
+  await assertFeedNameFree(userId, input.name, id);
+  const t = await prisma.feedType.update({
+    where: { id },
+    data: { name: input.name, pricePerKg: parsePricePerKg(input.pricePerKg) },
+    include: { _count: { select: { planItems: true } } },
+  });
+  res.json(toFeedTypeDTO(t));
+});
+
+settingsRouter.delete('/feed-types/:id', async (req, res) => {
+  const userId = uid(req);
+  const id = paramId(req);
+  const t = await prisma.feedType.findFirst({ where: { id, userId }, include: { _count: { select: { planItems: true } } } });
+  if (!t) throw new AppError(404, sq.errors.settings.feedNotFound);
+  if (t._count.planItems > 0) {
+    throw new AppError(409, sq.errors.settings.feedInUse(t._count.planItems));
+  }
+  await prisma.feedType.delete({ where: { id } });
   res.json({ ok: true });
 });

@@ -14,7 +14,9 @@ import { AppError, paged, paramId, uid } from '../lib/http';
 import { dateIn, dateOut, textIn, todayDate } from '../lib/serialize';
 import { removeStored, storeImage, upload } from '../lib/files';
 import { flockHealthBadges } from '../lib/healthQueries';
+import { endAssignments } from '../lib/feeding';
 import { documentUpload, listAnimalDocuments, uploadAnimalDocuments } from './documents';
+import { sq } from '@kopeja/shared';
 
 export const flocksRouter = Router();
 
@@ -54,7 +56,7 @@ async function mortalityTotals(userId: number, flockIds: number[]): Promise<Map<
 
 async function loadFlock(userId: number, id: number): Promise<FlockDTO> {
   const flock = await prisma.flock.findFirst({ where: { id, userId }, include: flockInclude });
-  if (!flock) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!flock) throw new AppError(404, sq.errors.flocks.notFound);
   const [totals, badges] = await Promise.all([mortalityTotals(userId, [id]), flockHealthBadges(userId, [id], todayIso())]);
   return toDTO(flock, totals.get(id) ?? 0, badges.get(id));
 }
@@ -62,7 +64,7 @@ async function loadFlock(userId: number, id: number): Promise<FlockDTO> {
 async function validateLocation(userId: number, locationId: number | null) {
   if (!locationId) return;
   const loc = await prisma.location.findFirst({ where: { id: locationId, userId }, select: { id: true } });
-  if (!loc) throw new AppError(400, 'Vendndodhja nuk u gjet.', { locationId: 'Zgjidhni një vendndodhje të vlefshme' });
+  if (!loc) throw new AppError(400, sq.errors.cows.locationNotFound, { locationId: sq.errors.cows.locationNotFoundField });
 }
 
 type EventInput = Prisma.FlockEventCreateManyInput;
@@ -146,7 +148,7 @@ flocksRouter.put('/:id', async (req, res) => {
   const id = paramId(req);
   const input = flockFormSchema.parse(req.body);
   const existing = await prisma.flock.findFirst({ where: { id, userId } });
-  if (!existing) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!existing) throw new AppError(404, sq.errors.flocks.notFound);
   await validateLocation(userId, input.locationId);
   const data = buildData(input);
 
@@ -159,10 +161,12 @@ flocksRouter.put('/:id', async (req, res) => {
   if (existing.currentCount !== input.currentCount) {
     events.push(event(userId, id, 'COUNT_CHANGED', { from: existing.currentCount, to: input.currentCount }));
   }
-  await prisma.$transaction([
-    prisma.flock.update({ where: { id }, data: { ...data, currentCount: input.currentCount } }),
-    ...(events.length ? [prisma.flockEvent.createMany({ data: events })] : []),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await tx.flock.update({ where: { id }, data: { ...data, currentCount: input.currentCount } });
+    if (events.length) await tx.flockEvent.createMany({ data: events });
+    // A flock with no hens left stops being fed.
+    if (input.currentCount === 0) await endAssignments(tx, userId, { flockIds: [id] });
+  });
   res.json(await loadFlock(userId, id));
 });
 
@@ -171,8 +175,9 @@ flocksRouter.post('/:id/archive', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const r = await prisma.flock.updateMany({ where: { id, userId }, data: { status: 'ARCHIVED' } });
-  if (!r.count) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!r.count) throw new AppError(404, sq.errors.flocks.notFound);
   await prisma.flockEvent.create({ data: event(userId, id, 'ARCHIVED') });
+  await endAssignments(prisma, userId, { flockIds: [id] });
   res.json(await loadFlock(userId, id));
 });
 
@@ -180,7 +185,7 @@ flocksRouter.post('/:id/restore', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const r = await prisma.flock.updateMany({ where: { id, userId }, data: { status: 'ACTIVE' } });
-  if (!r.count) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!r.count) throw new AppError(404, sq.errors.flocks.notFound);
   await prisma.flockEvent.create({ data: event(userId, id, 'RESTORED') });
   res.json(await loadFlock(userId, id));
 });
@@ -217,16 +222,18 @@ flocksRouter.post('/:id/mortality', async (req, res) => {
     });
     if (updated.count === 0) {
       const flock = await tx.flock.findFirst({ where: { id, userId }, select: { currentCount: true } });
-      if (!flock) throw new AppError(404, 'Tufa nuk u gjet.');
+      if (!flock) throw new AppError(404, sq.errors.flocks.notFound);
       throw new AppError(
         400,
-        `Numri i pulave të ngordhura është më i madh se numri aktual në tufë (${flock.currentCount}).`,
-        { count: `Në tufë ka vetëm ${flock.currentCount} pula` },
+        sq.errors.flocks.tooManyDead(flock.currentCount),
+        { count: sq.errors.flocks.tooManyDeadField(flock.currentCount) },
       );
     }
     await tx.flockMortality.create({
       data: { userId, flockId: id, date: dateIn(input.date)!, count: input.count, cause: textIn(input.cause) },
     });
+    const left = await tx.flock.findFirst({ where: { id, userId }, select: { currentCount: true } });
+    if (left && left.currentCount === 0) await endAssignments(tx, userId, { flockIds: [id] });
   });
   res.status(201).json(await loadFlock(userId, id));
 });
@@ -237,7 +244,7 @@ flocksRouter.delete('/:id/mortality/:entryId', async (req, res) => {
   const entryId = paramId(req, 'entryId');
   await prisma.$transaction(async (tx) => {
     const entry = await tx.flockMortality.findFirst({ where: { id: entryId, flockId: id, userId } });
-    if (!entry) throw new AppError(404, 'Regjistrimi nuk u gjet.');
+    if (!entry) throw new AppError(404, sq.errors.generic.recordNotFound);
     await tx.flockMortality.delete({ where: { id: entryId } });
     await tx.flock.update({ where: { id }, data: { currentCount: { increment: entry.count } } });
   });
@@ -253,13 +260,14 @@ flocksRouter.get('/:id/events', async (req, res) => {
     where: { id, userId },
     select: { acquiredDate: true, startingCount: true },
   });
-  if (!flock) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!flock) throw new AppError(404, sq.errors.flocks.notFound);
 
-  const [stored, mortality, health, generalDocs] = await Promise.all([
+  const [stored, mortality, health, generalDocs, plans] = await Promise.all([
     prisma.flockEvent.findMany({ where: { flockId: id, userId }, orderBy: [{ eventDate: 'desc' }, { id: 'desc' }] }),
     prisma.flockMortality.findMany({ where: { flockId: id, userId }, orderBy: [{ date: 'desc' }, { id: 'desc' }] }),
     prisma.healthRecord.findMany({ where: { flockId: id, userId } }),
     prisma.document.findMany({ where: { flockId: id, userId, healthRecordId: null } }),
+    prisma.feedingAssignment.findMany({ where: { flockId: id, userId }, include: { plan: { select: { name: true } } } }),
   ]);
 
   const items: (FlockEventDTO & { sortKey: number })[] = [
@@ -306,6 +314,15 @@ flocksRouter.get('/:id/events', async (req, res) => {
       sortKey: (d.docDate ?? d.createdAt).getTime() * 1000 + (d.id % 1000),
     });
   }
+  for (const a of plans) {
+    items.push({
+      id: `a${a.id}`,
+      type: 'FEEDING_PLAN',
+      eventDate: dateOut(a.startDate)!,
+      data: { planName: a.plan.name, endDate: dateOut(a.endDate) },
+      sortKey: a.startDate.getTime() * 1000 + (a.id % 1000),
+    });
+  }
   // The acquisition date is always derived from the current flock data.
   if (flock.acquiredDate) {
     items.push({
@@ -325,9 +342,9 @@ flocksRouter.get('/:id/events', async (req, res) => {
 flocksRouter.post('/:id/photo', upload.single('photo'), async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
-  if (!req.file) throw new AppError(400, 'Zgjidhni një foto.');
+  if (!req.file) throw new AppError(400, sq.errors.files.choosePhoto);
   const flock = await prisma.flock.findFirst({ where: { id, userId } });
-  if (!flock) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!flock) throw new AppError(404, sq.errors.flocks.notFound);
   const stored = await storeImage(userId, 'flocks', req.file.buffer);
   await prisma.$transaction([
     prisma.flock.update({ where: { id }, data: { photoPath: stored.path, thumbPath: stored.thumbPath } }),
@@ -341,7 +358,7 @@ flocksRouter.delete('/:id/photo', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const flock = await prisma.flock.findFirst({ where: { id, userId } });
-  if (!flock) throw new AppError(404, 'Tufa nuk u gjet.');
+  if (!flock) throw new AppError(404, sq.errors.flocks.notFound);
   await prisma.$transaction([
     prisma.flock.update({ where: { id }, data: { photoPath: null, thumbPath: null } }),
     prisma.flockEvent.create({ data: event(userId, id, 'PHOTO_CHANGED', { removed: true }) }),

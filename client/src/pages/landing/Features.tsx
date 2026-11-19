@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Baby, BellRing, Beef, Droplets, FileText, QrCode, Syringe, Wheat } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { cn } from '@/lib/utils';
 import { Container } from './Container';
 import { EarTag } from './EarTag';
@@ -50,38 +51,14 @@ function QrArt() {
 const baseCard = 'h-full rounded-3xl border border-border/80 bg-card p-6 shadow-soft sm:p-7';
 
 export default function Features() {
+  const t = sq.landing.features;
   const plain: { icon: LucideIcon; title: string; text: string; extra?: 'qr' }[] = [
-    {
-      icon: Syringe,
-      title: 'Vaksinat dhe shëndeti',
-      text: 'Regjistroni vaksinat, trajtimet dhe vizitat e veterinerit. Bashkëngjitni dokumentet dhe fotot te kafsha përkatëse.',
-    },
-    {
-      icon: Wheat,
-      title: 'Planet e ushqimit',
-      text: 'Caktoni çfarë dhe sa ha çdo grup kafshësh, dhe ndryshoni planin kur ndryshon stina.',
-    },
-    {
-      icon: Droplets,
-      title: 'Qumështi dhe vezët',
-      text: 'Shënoni litrat e qumështit për çdo lopë dhe vezët e mbledhura për çdo tufë. Shihni ecurinë në grafikë.',
-    },
-    {
-      icon: Baby,
-      title: 'Mbarështimi dhe pjellja',
-      text: 'Pllenimet, datat e pritshme të pjelljes dhe viçat e lindur lidhen vetë me nënën.',
-    },
-    {
-      icon: QrCode,
-      title: 'Kodi QR për çdo kafshë',
-      text: 'Printoni kodin QR për vathën ose stallën. Skanojeni me telefon dhe hapet menjëherë profili i kafshës.',
-      extra: 'qr',
-    },
-    {
-      icon: FileText,
-      title: 'Raportet PDF',
-      text: 'Shkarkoni raporte të gatshme për veterinerin, inspektorin ose kërkesat për subvencione.',
-    },
+    { icon: Syringe, ...t.health },
+    { icon: Wheat, ...t.feeding },
+    { icon: Droplets, ...t.production },
+    { icon: Baby, ...t.breeding },
+    { icon: QrCode, ...t.qr, extra: 'qr' },
+    { icon: FileText, ...t.reports },
   ];
 
   return (
@@ -89,10 +66,10 @@ export default function Features() {
       <Container>
         <Reveal className="max-w-2xl">
           <h2 className="text-4xl leading-[1.08] font-semibold text-balance text-forest-900 sm:text-5xl">
-            Gjithçka që ju duhet për fermën
+            {t.title}
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-forest-900/70">
-            Nga numri i vathës te raporti vjetor: çdo gjë ka vendin e vet dhe gjendet me pak prekje.
+            {t.intro}
           </p>
         </Reveal>
 
@@ -101,18 +78,17 @@ export default function Features() {
           <article className={cn(baseCard, 'flex flex-col gap-6 overflow-hidden sm:col-span-2 sm:flex-row sm:items-center sm:justify-between')}>
             <div className="max-w-sm">
               <IconTile icon={Beef} />
-              <h3 className="mt-5 text-2xl font-semibold text-forest-900">Profilet e kafshëve</h3>
+              <h3 className="mt-5 text-2xl font-semibold text-forest-900">{t.profiles.title}</h3>
               <p className="mt-2 text-[1.02rem] leading-relaxed text-forest-900/75">
-                Çdo lopë ka profilin e vet me foto, numrin e vathës, racën, datëlindjen, nënën dhe babanë. Pulat ndiqen
-                si tufa, me numrin aktual dhe regjistrin e ngordhjeve.
+                {t.profiles.text}
               </p>
             </div>
             <div className="flex items-center gap-4 self-start rounded-2xl bg-cream-100 p-4 sm:self-auto">
               <Thumb tone={0} className="size-20 rounded-xl" />
               <div>
                 <EarTag size="sm">0412</EarTag>
-                <div className="mt-2 font-heading text-lg leading-none font-semibold text-forest-900">Bora</div>
-                <div className="mt-1 text-sm text-forest-900/65">Lopë · Simental · 5 vjeç 8 muaj</div>
+                <div className="mt-2 font-heading text-lg leading-none font-semibold text-forest-900">{t.profiles.sampleName}</div>
+                <div className="mt-1 text-sm text-forest-900/65">{t.profiles.sampleLine}</div>
               </div>
             </div>
           </article>
@@ -120,9 +96,9 @@ export default function Features() {
           {/* Dark: reminders */}
           <article className="relative h-full overflow-hidden rounded-3xl bg-forest-800 p-6 text-cream-100 shadow-lift sm:col-span-2 sm:p-7 lg:col-span-1">
             <IconTile icon={BellRing} dark />
-            <h3 className="mt-5 text-2xl font-semibold text-cream-50">Kujtesat në panel</h3>
+            <h3 className="mt-5 text-2xl font-semibold text-cream-50">{t.reminders.title}</h3>
             <p className="mt-2 text-[1.02rem] leading-relaxed text-cream-100/80">
-              Paneli tregon çfarë duhet bërë sot dhe këtë javë.
+              {t.reminders.text}
             </p>
             <ul className="mt-5 space-y-2">
               {REMINDER_DEMO.slice(0, 3).map((r) => (

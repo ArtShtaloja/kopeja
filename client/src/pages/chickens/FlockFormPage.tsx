@@ -9,6 +9,7 @@ import {
   FLOCK_PURPOSES,
   FLOCK_PURPOSE_LABELS,
   flockFormSchema,
+  sq,
   todayIso,
   type FlockDTO,
   type FlockFormValues,
@@ -110,9 +111,9 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
       void qc.invalidateQueries({ queryKey: keys.dashboard });
       void qc.invalidateQueries({ queryKey: keys.lists });
       if (photoFailed) {
-        toast.warning('Tufa u ruajt, por fotoja nuk u ngarkua. Provoni ta shtoni përsëri me "Ndrysho".');
+        toast.warning(sq.flocks.form.toasts.photoFailed);
       } else {
-        toast.success(isEdit ? 'Ndryshimet u ruajtën.' : 'Tufa u shtua.');
+        toast.success(isEdit ? sq.flocks.form.toasts.saved : sq.flocks.form.toasts.created);
       }
       navigate(`/pulat/${saved.id}`, { replace: true });
     },
@@ -127,22 +128,22 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
 
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} noValidate className="max-w-2xl space-y-5">
-      <Section title="Të dhënat e tufës">
-        <FormField label="Emri i tufës" htmlFor="name" required error={errors.name?.message}>
-          <Input id="name" placeholder="p.sh. Kokoshnjarja 1 – Pula vezë" autoComplete="off" aria-invalid={!!errors.name} {...register('name')} />
+      <Section title={sq.flocks.form.sections.data}>
+        <FormField label={sq.flocks.form.fields.name.label} htmlFor="name" required error={errors.name?.message}>
+          <Input id="name" placeholder={sq.flocks.form.fields.name.placeholder} autoComplete="off" aria-invalid={!!errors.name} {...register('name')} />
         </FormField>
 
-        <FormField label="Raca" htmlFor="breed" error={errors.breed?.message}>
+        <FormField label={sq.flocks.form.fields.breed.label} htmlFor="breed" error={errors.breed?.message}>
           <Controller
             control={control}
             name="breed"
             render={({ field }) => (
               <Select value={field.value || NONE} onValueChange={(v) => field.onChange(v === NONE ? '' : v)}>
                 <SelectTrigger id="breed" className="w-full">
-                  <SelectValue placeholder="Zgjidhni racën" />
+                  <SelectValue placeholder={sq.flocks.form.fields.breed.placeholder} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Pa zgjedhur</SelectItem>
+                  <SelectItem value={NONE}>{sq.flocks.form.fields.none}</SelectItem>
                   {breeds.map((b) => (
                     <SelectItem key={b} value={b}>
                       {b}
@@ -154,12 +155,12 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
           />
         </FormField>
 
-        <FormField label="Qëllimi" error={errors.purpose?.message}>
+        <FormField label={sq.flocks.form.fields.purpose} error={errors.purpose?.message}>
           <Controller
             control={control}
             name="purpose"
             render={({ field }) => (
-              <div role="radiogroup" aria-label="Qëllimi" className="grid grid-cols-3 gap-2">
+              <div role="radiogroup" aria-label={sq.flocks.form.fields.purpose} className="grid grid-cols-3 gap-2">
                 {FLOCK_PURPOSES.map((p) => {
                   const checked = field.value === p;
                   return (
@@ -185,7 +186,7 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Data e marrjes" htmlFor="acquiredDate" error={errors.acquiredDate?.message}>
+          <FormField label={sq.flocks.form.fields.acquiredDate} htmlFor="acquiredDate" error={errors.acquiredDate?.message}>
             <Controller
               control={control}
               name="acquiredDate"
@@ -202,10 +203,14 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
             />
           </FormField>
 
-          <FormField label="Vendndodhja (kokoshnjarja)" htmlFor="locationId" error={errors.locationId?.message}
+          <FormField label={sq.flocks.form.fields.location.label} htmlFor="locationId" error={errors.locationId?.message}
             hint={locations.length === 0 ? (
               <>
-                Nuk keni vendndodhje ende. <Link to="/cilesimet" className="font-semibold text-forest-700 underline">Shtoni te Cilësimet</Link>.
+                {sq.flocks.form.fields.location.noneHint}
+                <Link to="/cilesimet" className="font-semibold text-forest-700 underline">
+                  {sq.flocks.form.fields.location.addLink}
+                </Link>
+                .
               </>
             ) : undefined}
           >
@@ -218,10 +223,10 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
                   onValueChange={(v) => field.onChange(v === NONE ? null : Number(v))}
                 >
                   <SelectTrigger id="locationId" className="w-full">
-                    <SelectValue placeholder="Zgjidhni vendndodhjen" />
+                    <SelectValue placeholder={sq.flocks.form.fields.location.placeholder} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>Pa zgjedhur</SelectItem>
+                    <SelectItem value={NONE}>{sq.flocks.form.fields.none}</SelectItem>
                     {locations.map((l) => (
                       <SelectItem key={l.id} value={String(l.id)}>
                         {l.name}
@@ -236,11 +241,11 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
       </Section>
 
       <Section
-        title="Numri i pulave"
-        description={isEdit ? undefined : 'Numri aktual fillon i barabartë me numrin fillestar dhe zvogëlohet kur regjistroni ngordhje.'}
+        title={sq.flocks.form.sections.count}
+        description={isEdit ? undefined : sq.flocks.form.sections.countDescription}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Numri fillestar" htmlFor="startingCount" required error={errors.startingCount?.message}>
+          <FormField label={sq.flocks.form.fields.startingCount.label} htmlFor="startingCount" required error={errors.startingCount?.message}>
             <Controller
               control={control}
               name="startingCount"
@@ -251,7 +256,7 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
                   onChange={field.onChange}
                   onBlur={field.onBlur}
                   invalid={!!errors.startingCount}
-                  placeholder="p.sh. 300"
+                  placeholder={sq.flocks.form.fields.startingCount.placeholder}
                 />
               )}
             />
@@ -259,11 +264,11 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
 
           {isEdit && (
             <FormField
-              label="Numri aktual"
+              label={sq.flocks.form.fields.currentCount.label}
               htmlFor="currentCount"
               required
               error={errors.currentCount?.message}
-              hint="Përditësohet vetë kur regjistroni ngordhje. Ndryshojeni këtu vetëm për korrigjim (p.sh. pas shitjes së pulave)."
+              hint={sq.flocks.form.fields.currentCount.hint}
             >
               <Controller
                 control={control}
@@ -283,7 +288,7 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
         </div>
       </Section>
 
-      <Section title="Foto">
+      <Section title={sq.flocks.form.sections.photo}>
         <FlockPhotoField
           currentUrl={flock?.hasPhoto ? `${flockPhotoUrl(flock.id)}?v=${encodeURIComponent(flock.updatedAt)}` : null}
           file={photoFile}
@@ -293,19 +298,19 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
         />
       </Section>
 
-      <Section title="Shënime">
-        <FormField label="Shënime" htmlFor="notes" error={errors.notes?.message}>
-          <Textarea id="notes" rows={4} placeholder="Çdo gjë e rëndësishme për këtë tufë…" {...register('notes')} />
+      <Section title={sq.flocks.form.sections.notes}>
+        <FormField label={sq.flocks.form.fields.notes.label} htmlFor="notes" error={errors.notes?.message}>
+          <Textarea id="notes" rows={4} placeholder={sq.flocks.form.fields.notes.placeholder} {...register('notes')} />
         </FormField>
       </Section>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => navigate(isEdit ? `/pulat/${flock!.id}` : '/pulat')}>
-          Anulo
+          {sq.flocks.form.actions.cancel}
         </Button>
         <Button type="submit" size="lg" disabled={busy} className="sm:min-w-40">
           {busy && <Loader2 className="animate-spin" />}
-          Ruaj
+          {sq.flocks.form.actions.save}
         </Button>
       </div>
     </form>
@@ -314,7 +319,7 @@ function FlockForm({ flock }: { flock?: FlockDTO }) {
 
 function FormSkeleton() {
   return (
-    <div className="max-w-2xl space-y-5" aria-busy="true" aria-label="Duke ngarkuar">
+    <div className="max-w-2xl space-y-5" aria-busy="true" aria-label={sq.flocks.form.loading}>
       {[0, 1, 2].map((i) => (
         <div key={i} className="space-y-4 rounded-3xl border bg-card p-6 shadow-soft">
           <Skeleton className="h-5 w-40" />
@@ -330,7 +335,7 @@ export default function FlockFormPage() {
   const params = useParams();
   const id = params.id ? Number(params.id) : null;
   const isEdit = id !== null;
-  usePageTitle(isEdit ? 'Ndrysho tufën' : 'Tufë e re');
+  usePageTitle(isEdit ? sq.flocks.form.titleEdit : sq.flocks.form.pageTitleNew);
 
   // Only load the flock when editing (the shared useFlock hook has no `enabled` switch).
   const flockQuery = useQuery({
@@ -338,11 +343,11 @@ export default function FlockFormPage() {
     queryFn: () => api.get<FlockDTO>(`/flocks/${id}`),
     enabled: isEdit,
   });
-  const title = isEdit ? 'Ndrysho tufën' : 'Shto tufë';
-  const back = isEdit ? { to: `/pulat/${id}`, label: 'Kthehu te tufa' } : { to: '/pulat', label: 'Pulat' };
+  const title = isEdit ? sq.flocks.form.titleEdit : sq.flocks.form.titleNew;
+  const back = isEdit ? { to: `/pulat/${id}`, label: sq.flocks.form.backToFlock } : { to: '/pulat', label: sq.flocks.form.backToList };
 
   if (isEdit && (id === null || Number.isNaN(id))) {
-    return <ErrorState message="Tufa nuk u gjet." />;
+    return <ErrorState message={sq.flocks.form.notFound} />;
   }
 
   return (
@@ -355,8 +360,8 @@ export default function FlockFormPage() {
           <ErrorState
             message={
               flockQuery.error instanceof ApiError && flockQuery.error.status === 404
-                ? 'Tufa nuk u gjet.'
-                : 'Tufa nuk u ngarkua. Provoni përsëri.'
+                ? sq.flocks.form.notFound
+                : sq.flocks.form.loadError
             }
             onRetry={() => void flockQuery.refetch()}
           />

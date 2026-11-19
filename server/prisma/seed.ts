@@ -14,6 +14,9 @@ import { uploadRoot } from '../src/env';
 import { storeImage } from '../src/lib/files';
 import { parseArgs } from '../scripts/prompt';
 import { seedHealth } from './seed-parts/health';
+import { seedProduction } from './seed-parts/production';
+import { seedBreeding } from './seed-parts/breeding';
+import { seedLarge } from './seed-parts/large';
 import type { SeedCtx } from './seed-parts/util';
 import { dateOf } from './seed-parts/util';
 
@@ -100,6 +103,8 @@ async function storeSvg(userId: number, folder: 'cows' | 'flocks', svg: string) 
 
 interface CowSpec {
   tag: string;
+  /** The tag is a generated placeholder (PËRK-0001) because the calf has no real ear tag yet. */
+  tempTag?: boolean;
   name: string;
   category: CowCategory;
   sex: Sex;
@@ -154,7 +159,7 @@ const SPECS: CowSpec[] = [
   { tag: 'XK-10420025', name: 'Tigri', category: 'CALF', sex: 'MALE', breed: 'Simental', ageDays: 60, purpose: 'MEAT', location: 'Stalla e viçave', color: 'Kafe me vija', mother: 'Dardana', father: 'Kreshniku', photos: 1 },
   { tag: 'XK-10420026', name: 'Pika', category: 'CALF', sex: 'FEMALE', breed: 'Montbéliarde', ageDays: 32, purpose: 'MILK', location: 'Stalla e viçave', color: 'E kuqe me pika të bardha', mother: 'Vjosa' },
   { tag: 'XK-10420027', name: 'Kuqo', category: 'CALF', sex: 'MALE', breed: 'Brown Swiss', ageDays: 14, purpose: 'MEAT', location: 'Stalla e viçave', color: 'Kafe gri', mother: 'Flutura', notes: 'Lindur pa probleme. Pi mirë qumësht.' },
-  { tag: 'XK-10420028', name: 'Bora', category: 'CALF', sex: 'FEMALE', breed: 'Holstein-Friesian', ageDays: 5, purpose: 'MILK', location: 'Stalla e viçave', color: 'E bardhë me njolla të zeza', mother: 'Ema', notes: 'Pjellë e parë e Emës.' },
+  { tag: 'PËRK-0001', tempTag: true, name: 'Bora', category: 'CALF', sex: 'FEMALE', breed: 'Holstein-Friesian', ageDays: 5, purpose: 'MILK', location: 'Stalla e viçave', color: 'E bardhë me njolla të zeza', mother: 'Ema', notes: 'Pjellë e parë e Emës.' },
   // archived bull
   { tag: 'XK-10420029', name: 'Zeusi', category: 'BULL', sex: 'MALE', breed: 'Simental', ageDays: 2 * Y + 10, purpose: 'MEAT', location: 'Kullota e jashtme', color: 'Kafe e çelët', status: 'SLAUGHTERED', statusDaysAgo: 100, statusReason: 'Therur për mish, festë familjare' },
   // one more active cow so we reach 30 total
@@ -169,11 +174,31 @@ async function wipeUserData(userId: number) {
   await prisma.location.deleteMany({ where: { userId } });
   await prisma.customBreed.deleteMany({ where: { userId } });
   await prisma.vaccineTemplate.deleteMany({ where: { userId } });
+  await prisma.milkFarmTotal.deleteMany({ where: { userId } });
+  await prisma.feedingPlan.deleteMany({ where: { userId } });
+  await prisma.feedType.deleteMany({ where: { userId } });
   await fs.rm(path.join(uploadRoot, String(userId)), { recursive: true, force: true });
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+
+  // `npm run seed -- --large`: a separate account with ~1,500 cows for performance testing (the demo account is untouched)
+  if (args.large === 'true') {
+    const email = 'large@kopeja.local';
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: { email, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 12), ownerName: 'Ferma e Madhe', farmName: 'Ferma e Madhe (test)' },
+      });
+    } else {
+      await wipeUserData(user.id);
+    }
+    console.log('Creating the large test farm...');
+    await seedLarge(user.id);
+    console.log(`\nLarge test farm ready. Login: ${email}  /  ${DEMO_PASSWORD}\n`);
+    return;
+  }
   const email = (args.email ?? DEMO_EMAIL).toLowerCase();
   const isDemo = email === DEMO_EMAIL;
 
@@ -204,7 +229,7 @@ async function main() {
   const userId = user.id;
 
   // stalls + coops
-  const locationNames = ['Stalla 1', 'Stalla 2', 'Stalla e viçave', 'Kullota e jashtme', 'Karantina', 'Kokoshnjarja 1', 'Kokoshnjarja 2', 'Oborri'];
+  const locationNames = ['Stalla 1', 'Stalla 2', 'Stalla e viçave', 'Kullota e jashtme', 'Karantina', 'Koteci 1', 'Koteci 2', 'Oborri'];
   await prisma.location.createMany({ data: locationNames.map((name) => ({ userId, name })) });
   const locs = new Map((await prisma.location.findMany({ where: { userId } })).map((l) => [l.name, l.id]));
 
@@ -228,6 +253,7 @@ async function main() {
       data: {
         userId,
         earTag: s.tag,
+        earTagIsTemporary: s.tempTag ?? false,
         name: s.name,
         category: s.category,
         sex: s.sex,
@@ -284,12 +310,12 @@ async function main() {
   const henPhoto = await storeSvg(userId, 'flocks', henSvg());
   const flocks = [
     {
-      name: 'Kokoshnjarja 1 – Pula vezë',
+      name: 'Koteci 1 – Pula vezë',
       breed: 'Lohmann Brown',
       purpose: 'EGGS' as const,
       acquiredDate: daysAgo(240),
       startingCount: 420,
-      location: 'Kokoshnjarja 1',
+      location: 'Koteci 1',
       notes: 'Blerë si pula të reja nga ferma e Shkodrës. Vezë çdo ditë, mbledhja në 8:00 dhe 16:00.',
       photo: henPhoto,
       mortality: [
@@ -305,7 +331,7 @@ async function main() {
       purpose: 'MEAT' as const,
       acquiredDate: daysAgo(25),
       startingCount: 300,
-      location: 'Kokoshnjarja 2',
+      location: 'Koteci 2',
       notes: 'Merren për therje pas 6–7 javësh.',
       photo: null,
       mortality: [
@@ -358,6 +384,8 @@ async function main() {
 
   const ctx: SeedCtx = { userId, cows: ids, flockIds, locs, large: args.large === 'true' };
   await seedHealth(ctx);
+  await seedProduction(ctx);
+  await seedBreeding(ctx);
 
   console.log(`\nSeeded ${SPECS.length} cows and ${flocks.length} flocks for ${email}.`);
   if (isDemo) console.log(`Demo login:  ${DEMO_EMAIL}  /  ${DEMO_PASSWORD}\n`);

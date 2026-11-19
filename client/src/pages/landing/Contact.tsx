@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import { Container } from './Container';
 import { Furrows } from './Furrows';
@@ -8,9 +9,9 @@ import { Reveal } from './Reveal';
 import { CONTACT, SECTIONS } from './content';
 
 const ITEMS: { icon: LucideIcon; label: string; value: string; href?: string }[] = [
-  { icon: Phone, label: 'Telefon', value: CONTACT.phone, href: `tel:${CONTACT.phone.replace(/\s/g, '')}` },
-  { icon: Mail, label: 'Email', value: CONTACT.email, href: `mailto:${CONTACT.email}` },
-  { icon: MapPin, label: 'Vendndodhja', value: CONTACT.location },
+  { icon: Phone, label: sq.landing.contact.phoneLabel, value: CONTACT.phone, href: `tel:${CONTACT.phone.replace(/\s/g, '')}` },
+  { icon: Mail, label: sq.landing.contact.emailLabel, value: CONTACT.email, href: `mailto:${CONTACT.email}` },
+  { icon: MapPin, label: sq.landing.contact.locationLabel, value: CONTACT.location },
 ];
 
 export default function Contact() {
@@ -20,15 +21,15 @@ export default function Contact() {
       <Container className="relative grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-16">
         <Reveal className="max-w-lg">
           <h2 className="text-4xl leading-[1.08] font-semibold text-balance text-cream-50 sm:text-5xl">
-            Dëshironi të filloni me Kopejën?
+            {sq.landing.contact.title}
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-cream-100/80">
-            Llogaritë i krijojmë ne. Na kontaktoni dhe do t’ju krijojmë llogarinë me të dhënat e hyrjes.
+            {sq.landing.contact.intro}
           </p>
           <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <span className="text-cream-100/75">Keni tashmë llogari?</span>
+            <span className="text-cream-100/75">{sq.landing.contact.haveAccount}</span>
             <Button asChild size="lg" variant="secondary" className="h-14 px-9 text-base">
-              <Link to="/hyr">Hyr</Link>
+              <Link to="/hyr">{sq.landing.contact.login}</Link>
             </Button>
           </div>
         </Reveal>

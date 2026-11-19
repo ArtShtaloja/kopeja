@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import {
+  sq,
+  addDays,
+  todayIso,
+  type DashboardTodayDTO,
   CATEGORY_LABELS,
   COW_CATEGORIES,
   FLOCK_PURPOSE_LABELS,
@@ -9,6 +13,9 @@ import {
 } from '@kopeja/shared';
 import { prisma } from '../db';
 import { uid } from '../lib/http';
+import { dateIn, dateOut } from '../lib/serialize';
+import { farmDaily } from '../lib/milkFarm';
+import { buildReminders } from '../lib/reminders';
 
 export const dashboardRouter = Router();
 
@@ -56,7 +63,7 @@ dashboardRouter.get('/', async (req, res) => {
       kind: 'flock' as const,
       id: f.id,
       title: f.name,
-      subtitle: `${f.currentCount} pula · ${FLOCK_PURPOSE_LABELS[f.purpose]}`,
+      subtitle: sq.common.flockSubtitle(sq.common.count.hens(f.currentCount), FLOCK_PURPOSE_LABELS[f.purpose]),
       photoId: f.photoPath ? f.id : null,
       createdAt: f.createdAt.toISOString(),
     })),
@@ -70,6 +77,40 @@ dashboardRouter.get('/', async (req, res) => {
     totalChickens: chickens._sum.currentCount ?? 0,
     flockCount,
     recentAnimals: recent,
+  };
+  res.json(body);
+});
+
+/** The "Sot" part of the dashboard: reminders, today's milk and eggs compared to yesterday, 30-day charts. */
+dashboardRouter.get('/today', async (req, res) => {
+  const userId = uid(req);
+  const today = todayIso();
+  const yesterday = addDays(today, -1);
+  const from = addDays(today, -29);
+
+  const [{ reminders, counts }, milk, eggRows] = await Promise.all([
+    buildReminders(userId, today),
+    farmDaily(userId, from, today),
+    prisma.eggEntry.groupBy({
+      by: ['entryDate'],
+      where: { userId, entryDate: { gte: dateIn(from)!, lte: dateIn(today)! } },
+      _sum: { eggsTotal: true },
+      orderBy: { entryDate: 'asc' },
+    }),
+  ]);
+  const milkMap = new Map(milk.map((d) => [d.date, d]));
+  const eggMap = new Map(eggRows.map((r) => [dateOut(r.entryDate)!, r._sum.eggsTotal ?? 0]));
+  const body: DashboardTodayDTO = {
+    reminders,
+    counts,
+    milk: {
+      todayL: milkMap.get(today)?.totalL ?? 0,
+      yesterdayL: milkMap.get(yesterday)?.totalL ?? 0,
+      source: milkMap.get(today)?.source ?? null,
+    },
+    eggs: { today: eggMap.get(today) ?? 0, yesterday: eggMap.get(yesterday) ?? 0 },
+    milk30: milk.map((d) => ({ date: d.date, totalL: d.totalL })),
+    eggs30: [...eggMap.entries()].map(([date, eggsTotal]) => ({ date, eggsTotal })),
   };
   res.json(body);
 });

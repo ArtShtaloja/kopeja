@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sq } from '../i18n/sq';
 import {
   ANIMAL_STATUSES,
   COW_CATEGORIES,
@@ -21,7 +22,7 @@ export function defaultSexForCategory(category: CowCategory): Sex | null {
 }
 
 const statusShape = {
-  status: z.enum(ANIMAL_STATUSES, { error: 'Zgjidhni statusin' }),
+  status: z.enum(ANIMAL_STATUSES, { error: sq.validation.cow.status }),
   statusDate: optionalDate,
   statusReason: text(300),
   salePrice: moneyText,
@@ -31,17 +32,17 @@ const cowObject = z.object({
   earTag: z
     .string()
     .trim()
-    .min(1, 'Numri i vathës është i detyrueshëm')
-    .max(40, 'Numri i vathës mund të ketë më së shumti 40 karaktere'),
+    .min(1, sq.validation.cow.earTagRequired)
+    .max(40, sq.validation.cow.earTagMax(40)),
   name: text(80),
-  category: z.enum(COW_CATEGORIES, { error: 'Zgjidhni kategorinë' }),
-  sex: z.enum(SEXES, { error: 'Zgjidhni gjininë' }),
+  category: z.enum(COW_CATEGORIES, { error: sq.validation.cow.category }),
+  sex: z.enum(SEXES, { error: sq.validation.cow.sex }),
   breed: text(80),
   dateOfBirth: optionalDate,
   colorMarkings: text(200),
-  purpose: z.enum(COW_PURPOSES, { error: 'Zgjidhni qëllimin' }),
+  purpose: z.enum(COW_PURPOSES, { error: sq.validation.cow.purpose }),
   locationId: idOrNull,
-  origin: z.enum(ORIGINS, { error: 'Zgjidhni origjinën' }),
+  origin: z.enum(ORIGINS, { error: sq.validation.cow.origin }),
   purchaseDate: optionalDate,
   seller: text(120),
   purchasePrice: moneyText,
@@ -58,10 +59,10 @@ type StatusFields = { status: string; statusDate: string };
 
 function refineStatus(v: StatusFields, ctx: z.RefinementCtx) {
   if (v.status !== 'ACTIVE' && v.statusDate === '') {
-    ctx.addIssue({ code: 'custom', path: ['statusDate'], message: 'Shkruani datën' });
+    ctx.addIssue({ code: 'custom', path: ['statusDate'], message: sq.validation.date.enter });
   }
   if (v.status !== 'ACTIVE' && v.statusDate > todayIso()) {
-    ctx.addIssue({ code: 'custom', path: ['statusDate'], message: 'Data nuk mund të jetë në të ardhmen' });
+    ctx.addIssue({ code: 'custom', path: ['statusDate'], message: sq.validation.date.future });
   }
 }
 
@@ -70,7 +71,7 @@ export const cowFormSchema = cowObject.superRefine((v, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['dateOfBirth'],
-      message: 'Data e lindjes nuk mund të jetë në të ardhmen',
+      message: sq.validation.cow.birthDateFuture,
     });
   }
   const expected = defaultSexForCategory(v.category);
@@ -78,7 +79,7 @@ export const cowFormSchema = cowObject.superRefine((v, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['sex'],
-      message: expected === 'FEMALE' ? 'Kjo kategori është vetëm për femra' : 'Kjo kategori është vetëm për meshkuj',
+      message: expected === 'FEMALE' ? sq.validation.cow.femaleOnly : sq.validation.cow.maleOnly,
     });
   }
   refineStatus(v, ctx);

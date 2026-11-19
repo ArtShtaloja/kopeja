@@ -1,23 +1,24 @@
 import { z } from 'zod';
+import { sq } from '../i18n/sq';
 import { FLOCK_PURPOSES, FLOCK_SORT_FIELDS } from '../enums';
 import { todayIso } from '../time';
 import { idOrNull, idParam, optionalDate, pageQuery, requiredDate, sortOrder, text } from './common';
 
 export const flockFormSchema = z
   .object({
-    name: z.string().trim().min(1, 'Shkruani emrin e tufës').max(80),
+    name: z.string().trim().min(1, sq.validation.flock.name).max(80),
     breed: text(80),
-    purpose: z.enum(FLOCK_PURPOSES, { error: 'Zgjidhni qëllimin' }),
+    purpose: z.enum(FLOCK_PURPOSES, { error: sq.validation.flock.purpose }),
     acquiredDate: optionalDate,
     startingCount: z
-      .number({ error: 'Shkruani numrin e pulave' })
-      .int('Shkruani një numër të plotë')
-      .min(1, 'Numri fillestar duhet të jetë të paktën 1')
+      .number({ error: sq.validation.flock.startingCount })
+      .int(sq.validation.integer)
+      .min(1, sq.validation.flock.startingCountMin)
       .max(1_000_000),
     currentCount: z
-      .number({ error: 'Shkruani numrin aktual' })
-      .int('Shkruani një numër të plotë')
-      .min(0, 'Numri nuk mund të jetë negativ')
+      .number({ error: sq.validation.flock.currentCount })
+      .int(sq.validation.integer)
+      .min(0, sq.validation.flock.notNegative)
       .max(1_000_000),
     locationId: idOrNull,
     notes: text(5000),
@@ -27,18 +28,18 @@ export const flockFormSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['acquiredDate'],
-        message: 'Data nuk mund të jetë në të ardhmen',
+        message: sq.validation.date.future,
       });
     }
   });
 export type FlockFormValues = z.infer<typeof flockFormSchema>;
 
 export const mortalitySchema = z.object({
-  date: requiredDate('Shkruani datën').refine((d) => d <= todayIso(), 'Data nuk mund të jetë në të ardhmen'),
+  date: requiredDate(sq.validation.date.enter).refine((d) => d <= todayIso(), sq.validation.date.future),
   count: z
-    .number({ error: 'Shkruani sa pula ngordhën' })
-    .int('Shkruani një numër të plotë')
-    .min(1, 'Numri duhet të jetë të paktën 1')
+    .number({ error: sq.validation.flock.deadCount })
+    .int(sq.validation.integer)
+    .min(1, sq.validation.flock.deadCountMin)
     .max(1_000_000),
   cause: text(200),
 });

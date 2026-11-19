@@ -23,6 +23,7 @@ import { dateIn, dateOut, moneyOut, textIn } from '../lib/serialize';
 import { removeStored, upload } from '../lib/files';
 import { documentInclude, deleteDocumentRows, storeDocumentFile, titleFromFile, toDocumentDTO } from '../lib/documents';
 import { activeWithdrawals, animalRefs, dueVaccines } from '../lib/healthQueries';
+import { sq } from '@kopeja/shared';
 
 export const healthRouter = Router();
 
@@ -66,7 +67,7 @@ async function toDTOs(userId: number, rows: RecordRow[]): Promise<HealthRecordDT
 
 async function loadRecord(userId: number, id: number): Promise<HealthRecordDTO> {
   const row = await prisma.healthRecord.findFirst({ where: { id, userId }, include: recordInclude });
-  if (!row) throw new AppError(404, 'Regjistrimi nuk u gjet.');
+  if (!row) throw new AppError(404, sq.errors.generic.recordNotFound);
   return (await toDTOs(userId, [row]))[0]!;
 }
 
@@ -74,11 +75,11 @@ async function loadRecord(userId: number, id: number): Promise<HealthRecordDTO> 
 async function loadAnimal(userId: number, cowId: number | null, flockId: number | null) {
   if (cowId) {
     const cow = await prisma.cow.findFirst({ where: { id: cowId, userId }, select: { id: true } });
-    if (!cow) throw new AppError(400, 'Lopa nuk u gjet.', { cowId: 'Zgjidhni një lopë të vlefshme' });
+    if (!cow) throw new AppError(400, sq.errors.health.animalNotFoundCow, { cowId: sq.errors.health.animalNotFoundCowField });
     return 'COW' as const;
   }
   const flock = await prisma.flock.findFirst({ where: { id: flockId!, userId }, select: { id: true } });
-  if (!flock) throw new AppError(400, 'Tufa nuk u gjet.', { cowId: 'Zgjidhni një tufë të vlefshme' });
+  if (!flock) throw new AppError(400, sq.errors.health.animalNotFoundFlock, { cowId: sq.errors.health.animalNotFoundFlockField });
   return 'CHICKEN' as const;
 }
 
@@ -86,10 +87,10 @@ async function loadAnimal(userId: number, cowId: number | null, flockId: number 
 async function checkTemplate(userId: number, templateId: number | null, species: 'COW' | 'CHICKEN') {
   if (!templateId) return;
   const t = await prisma.vaccineTemplate.findFirst({ where: { id: templateId, userId } });
-  if (!t) throw new AppError(400, 'Vaksina nuk u gjet.', { vaccineTemplateId: 'Zgjidhni një vaksinë të vlefshme' });
+  if (!t) throw new AppError(400, sq.errors.health.vaccineNotFound, { vaccineTemplateId: sq.errors.health.vaccineNotFoundField });
   if (t.species !== species) {
-    throw new AppError(400, 'Kjo vaksinë është për një specie tjetër.', {
-      vaccineTemplateId: species === 'COW' ? 'Kjo vaksinë është për pula, jo për lopë' : 'Kjo vaksinë është për lopë, jo për pula',
+    throw new AppError(400, sq.errors.health.vaccineWrongSpecies, {
+      vaccineTemplateId: species === 'COW' ? sq.errors.health.vaccineForChickensField : sq.errors.health.vaccineForCowsField,
     });
   }
 }
@@ -247,7 +248,7 @@ healthRouter.post('/bulk', async (req, res) => {
   const input = bulkVaccinationSchema.parse(req.body);
   await checkTemplate(userId, input.vaccineTemplateId, 'COW');
   const { ids } = await resolveBulkCows(userId, input);
-  if (!ids.length) throw new AppError(400, 'Nuk u gjet asnjë lopë aktive për këtë zgjedhje.');
+  if (!ids.length) throw new AppError(400, sq.errors.health.noActiveCows);
 
   const groupId = crypto.randomUUID();
   const data = buildData(
@@ -270,12 +271,12 @@ healthRouter.post('/bulk/:groupId/documents', upload.array('files', 10), async (
   const userId = uid(req);
   const groupId = String(req.params.groupId);
   const files = (req.files ?? []) as Express.Multer.File[];
-  if (!files.length) throw new AppError(400, 'Zgjidhni të paktën një skedar.');
+  if (!files.length) throw new AppError(400, sq.errors.files.chooseFile);
   const records = await prisma.healthRecord.findMany({
     where: { userId, bulkGroupId: groupId },
     select: { id: true, cowId: true },
   });
-  if (!records.length) throw new AppError(404, 'Vaksinimi nuk u gjet.');
+  if (!records.length) throw new AppError(404, sq.errors.health.bulkNotFound);
 
   const stored = [];
   try {
@@ -312,10 +313,10 @@ healthRouter.put('/:id', async (req, res) => {
   const id = paramId(req);
   const input = healthRecordFormSchema.parse(req.body);
   const existing = await prisma.healthRecord.findFirst({ where: { id, userId } });
-  if (!existing) throw new AppError(404, 'Regjistrimi nuk u gjet.');
+  if (!existing) throw new AppError(404, sq.errors.generic.recordNotFound);
   // The animal of a record cannot be changed: delete and add a new record instead.
   if (existing.cowId !== input.cowId || existing.flockId !== input.flockId) {
-    throw new AppError(400, 'Kafsha e një regjistrimi nuk mund të ndryshohet.');
+    throw new AppError(400, sq.errors.health.animalLocked);
   }
   const species = existing.cowId ? 'COW' : 'CHICKEN';
   if (input.kind === 'VACCINATION') await checkTemplate(userId, input.vaccineTemplateId, species);
@@ -327,7 +328,7 @@ healthRouter.delete('/:id', async (req, res) => {
   const userId = uid(req);
   const id = paramId(req);
   const existing = await prisma.healthRecord.findFirst({ where: { id, userId }, select: { id: true } });
-  if (!existing) throw new AppError(404, 'Regjistrimi nuk u gjet.');
+  if (!existing) throw new AppError(404, sq.errors.generic.recordNotFound);
   await deleteDocumentRows(userId, { healthRecordId: id }); // removes files nobody else uses
   await prisma.healthRecord.delete({ where: { id } });
   res.json({ ok: true });
@@ -337,9 +338,9 @@ healthRouter.post('/:id/documents', upload.array('files', 10), async (req, res) 
   const userId = uid(req);
   const id = paramId(req);
   const files = (req.files ?? []) as Express.Multer.File[];
-  if (!files.length) throw new AppError(400, 'Zgjidhni të paktën një skedar.');
+  if (!files.length) throw new AppError(400, sq.errors.files.chooseFile);
   const record = await prisma.healthRecord.findFirst({ where: { id, userId }, select: { id: true, cowId: true, flockId: true } });
-  if (!record) throw new AppError(404, 'Regjistrimi nuk u gjet.');
+  if (!record) throw new AppError(404, sq.errors.generic.recordNotFound);
 
   const stored = [];
   try {

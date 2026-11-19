@@ -7,14 +7,25 @@ import { requireAuth } from './middleware/auth';
 import { originCheck } from './middleware/origin';
 import { errorHandler, notFound } from './middleware/error';
 import { authRouter } from './routes/auth';
+import { backupRouter } from './routes/backup';
+import { breedingRouter } from './routes/breeding';
 import { cowsRouter } from './routes/cows';
 import { dashboardRouter } from './routes/dashboard';
 import { documentsRouter } from './routes/documents';
+import { eggsRouter } from './routes/eggs';
+import { feedingRouter } from './routes/feeding';
 import { filesRouter } from './routes/files';
 import { flocksRouter } from './routes/flocks';
 import { healthRouter } from './routes/health';
 import { listsRouter } from './routes/lists';
+import { qrRouter, appConfig } from './routes/qr';
+import { remindersRouter } from './routes/reminders';
+import { reportsRouter } from './routes/reports';
+import { searchRouter } from './routes/search';
+import { milkRouter } from './routes/milk';
 import { settingsRouter } from './routes/settings';
+import { weightsRouter } from './routes/weights';
+import { sq } from '@kopeja/shared';
 
 export function createApp() {
   const app = express();
@@ -53,7 +64,7 @@ export function createApp() {
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       handler: (_req, res) => {
-        res.status(429).json({ message: 'Shumë kërkesa. Prisni pak dhe provoni përsëri.' });
+        res.status(429).json({ message: sq.errors.generic.tooManyRequests });
       },
     }),
   );
@@ -63,10 +74,23 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/lists', requireAuth, listsRouter);
   app.use('/api/dashboard', requireAuth, dashboardRouter);
+  app.use('/api/breeding', requireAuth, breedingRouter);
+  app.use('/api/reminders', requireAuth, remindersRouter);
+  app.use('/api/search', requireAuth, searchRouter);
+  app.use('/api/qr', requireAuth, qrRouter);
+  app.use('/api/reports', requireAuth, reportsRouter);
+  app.use('/api/backup', requireAuth, backupRouter);
+  app.get('/api/config', requireAuth, (_req, res) => {
+    res.json(appConfig());
+  });
   app.use('/api/cows', requireAuth, cowsRouter);
   app.use('/api/flocks', requireAuth, flocksRouter);
   app.use('/api/health', requireAuth, healthRouter);
   app.use('/api/documents', requireAuth, documentsRouter);
+  app.use('/api/feeding', requireAuth, feedingRouter);
+  app.use('/api/milk', requireAuth, milkRouter);
+  app.use('/api/eggs', requireAuth, eggsRouter);
+  app.use('/api/weights', requireAuth, weightsRouter);
   app.use('/api/settings', requireAuth, settingsRouter);
   app.use('/api/files', requireAuth, filesRouter);
   app.use('/api', notFound);

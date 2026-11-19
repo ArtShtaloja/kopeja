@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { BackupCard } from './BackupCard';
 import { BreedsCard } from './BreedsCard';
+import { ExportCard } from './ExportCard';
 import { FarmProfileCard } from './FarmProfileCard';
 import { FeedTypesCard } from './FeedTypesCard';
 import { LocationsCard } from './LocationsCard';
@@ -20,6 +21,7 @@ export default function SettingsPage() {
         <VaccineTemplatesCard />
         <FeedTypesCard />
         <PasswordCard />
+        <ExportCard />
         <BackupCard />
       </div>
     </>

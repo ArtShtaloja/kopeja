@@ -1,3 +1,5 @@
+import { sq } from '@kopeja/shared';
+
 /** Thin fetch wrapper for the Kopeja API. All errors carry an Albanian message. */
 
 export class ApiError extends Error {
@@ -35,7 +37,7 @@ async function request<T>(method: string, url: string, body?: unknown, params?: 
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('Nuk ka lidhje me serverin. Kontrolloni internetin dhe provoni përsëri.', 0);
+    throw new ApiError(sq.common.network.offline, 0);
   }
 
   if (res.status === 204) return undefined as T;
@@ -55,7 +57,7 @@ async function request<T>(method: string, url: string, body?: unknown, params?: 
     if (res.status === 401 && !url.startsWith('/auth/')) {
       window.dispatchEvent(new CustomEvent('kopeja:unauthorized'));
     }
-    throw new ApiError(d.message ?? 'Ndodhi një gabim. Provoni përsëri.', res.status, d.fieldErrors);
+    throw new ApiError(d.message ?? sq.common.network.genericError, res.status, d.fieldErrors);
   }
   return data as T;
 }

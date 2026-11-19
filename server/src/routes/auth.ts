@@ -5,6 +5,7 @@ import { loginSchema, type UserDTO } from '@kopeja/shared';
 import { prisma } from '../db';
 import { AppError } from '../lib/http';
 import { REMEMBER_TTL_MS } from '../session';
+import { sq } from '@kopeja/shared';
 
 export const authRouter = Router();
 
@@ -18,7 +19,7 @@ const loginLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (_req, res) => {
-    res.status(429).json({ message: 'Shumë përpjekje për hyrje. Provoni përsëri pas 15 minutash.' });
+    res.status(429).json({ message: sq.errors.auth.tooManyLogins });
   },
 });
 
@@ -30,7 +31,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   const { email, password, remember } = loginSchema.parse(req.body);
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !ok) throw new AppError(401, 'Email-i ose fjalëkalimi nuk është i saktë.');
+  if (!user || !ok) throw new AppError(401, sq.errors.auth.wrongCredentials);
 
   // New session id on login (prevents session fixation).
   await new Promise<void>((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));

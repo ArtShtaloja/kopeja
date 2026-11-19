@@ -14,6 +14,7 @@ import {
   defaultSexForCategory,
   formatAge,
   isValidIsoDate,
+  sq,
   todayIso,
   toOptions,
   type CowDetail,
@@ -48,7 +49,7 @@ export default function CowFormPage() {
   const { id } = useParams();
   const cowId = id ? Number(id) : null;
   const isEdit = cowId !== null;
-  usePageTitle(isEdit ? 'Ndrysho lopën' : 'Shto lopë');
+  usePageTitle(isEdit ? sq.cows.form.titleEdit : sq.cows.form.titleNew);
 
   const query = useCow(isEdit && Number.isInteger(cowId) ? cowId : null);
 
@@ -66,7 +67,7 @@ export default function CowFormPage() {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (
       <ErrorState
-        message={notFound ? 'Kjo lopë nuk u gjet.' : 'Lopa nuk u ngarkua.'}
+        message={notFound ? sq.cows.form.notFound : sq.cows.form.loadError}
         onRetry={notFound ? undefined : () => query.refetch()}
       />
     );
@@ -132,13 +133,13 @@ function CowForm({ cow }: { cow?: CowDetail }) {
       void qc.invalidateQueries({ queryKey: keys.cows });
       void qc.invalidateQueries({ queryKey: keys.dashboard });
       void qc.invalidateQueries({ queryKey: keys.lists });
-      if (photoFailed) toast.warning('Lopa u ruajt, por fotot nuk u ngarkuan. Provoni t’i shtoni përsëri.');
-      else toast.success(cow ? 'Ndryshimet u ruajtën.' : 'Lopa u shtua me sukses.');
+      if (photoFailed) toast.warning(sq.cows.form.toasts.photosFailed);
+      else toast.success(cow ? sq.cows.form.toasts.saved : sq.cows.form.toasts.created);
       navigate(`/lopet/${saved.id}`);
     },
     onError: (err) => {
       if (!applyServerErrors(err, setError)) toast.error(errorMessage(err));
-      else toast.error(errorMessage(err, 'Kontrolloni fushat e shënuara.'));
+      else toast.error(errorMessage(err, sq.cows.form.toasts.checkMarked));
       scrollToFirstError();
     },
   });
@@ -154,9 +155,9 @@ function CowForm({ cow }: { cow?: CowDetail }) {
   return (
     <FormProvider {...form}>
       <PageHeader
-        title={cow ? 'Ndrysho lopën' : 'Shto lopë'}
-        description={cow ? `${cow.name ? `${cow.name} · ` : ''}${cow.earTag}` : 'Plotësoni të dhënat e lopës. Vetëm numri i vathës është i detyrueshëm.'}
-        back={cow ? { to: `/lopet/${cow.id}`, label: 'Kthehu te profili' } : { to: '/lopet', label: 'Të gjitha lopët' }}
+        title={cow ? sq.cows.form.titleEdit : sq.cows.form.titleNew}
+        description={cow ? `${cow.name ? `${cow.name} · ` : ''}${cow.earTag}` : sq.cows.form.descriptionNew}
+        back={cow ? { to: `/lopet/${cow.id}`, label: sq.cows.form.backToProfile } : { to: '/lopet', label: sq.cows.form.backToList }}
       />
 
       <form
@@ -164,42 +165,42 @@ function CowForm({ cow }: { cow?: CowDetail }) {
         onSubmit={handleSubmit(
           (values) => save.mutate(values),
           () => {
-            toast.error('Disa fusha duhen korrigjuar.');
+            toast.error(sq.cows.form.toasts.fixFields);
             scrollToFirstError();
           },
         )}
         className="space-y-5 pb-4"
       >
-        <FormSection title="Të dhënat bazë">
+        <FormSection title={sq.cows.form.sections.basics}>
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField
-              label="Numri i vathës"
+              label={sq.cows.form.fields.earTag.label}
               htmlFor="earTag"
               required
               error={errors.earTag?.message}
-              hint={cow?.earTagIsTemporary ? 'Vathë e përkohshme. Shkruani vathën e vërtetë kur ta merrni.' : undefined}
+              hint={cow?.earTagIsTemporary ? sq.cows.form.fields.earTag.temporaryHint : undefined}
             >
               <Input
                 id="earTag"
                 autoCapitalize="characters"
                 autoComplete="off"
-                placeholder="P.sh. XK-10420031"
+                placeholder={sq.cows.form.fields.earTag.placeholder}
                 aria-invalid={!!errors.earTag}
                 {...register('earTag')}
               />
             </FormField>
-            <FormField label="Emri" htmlFor="name" error={errors.name?.message}>
-              <Input id="name" autoComplete="off" placeholder="P.sh. Bardha" {...register('name')} />
+            <FormField label={sq.cows.form.fields.name.label} htmlFor="name" error={errors.name?.message}>
+              <Input id="name" autoComplete="off" placeholder={sq.cows.form.fields.name.placeholder} {...register('name')} />
             </FormField>
           </div>
 
-          <FormField label="Kategoria" required error={errors.category?.message}>
+          <FormField label={sq.cows.form.fields.category} required error={errors.category?.message}>
             <Controller
               control={control}
               name="category"
               render={({ field }) => (
                 <SegmentedChoice
-                  aria-label="Kategoria"
+                  aria-label={sq.cows.form.fields.category}
                   columns="grid-cols-2 sm:grid-cols-4"
                   value={field.value}
                   onChange={(v) => {
@@ -215,17 +216,17 @@ function CowForm({ cow }: { cow?: CowDetail }) {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField
-              label="Gjinia"
+              label={sq.cows.form.fields.sex.label}
               required
               error={errors.sex?.message}
-              hint={forcedSex ? 'Caktohet automatikisht nga kategoria.' : 'Zgjidhni gjininë e viçit.'}
+              hint={forcedSex ? sq.cows.form.fields.sex.hintAuto : sq.cows.form.fields.sex.hintCalf}
             >
               <Controller
                 control={control}
                 name="sex"
                 render={({ field }) => (
                   <SegmentedChoice
-                    aria-label="Gjinia"
+                    aria-label={sq.cows.form.fields.sex.label}
                     value={field.value}
                     onChange={field.onChange}
                     disabled={!!forcedSex}
@@ -235,13 +236,13 @@ function CowForm({ cow }: { cow?: CowDetail }) {
               />
             </FormField>
 
-            <FormField label="Qëllimi" required error={errors.purpose?.message}>
+            <FormField label={sq.cows.form.fields.purpose} required error={errors.purpose?.message}>
               <Controller
                 control={control}
                 name="purpose"
                 render={({ field }) => (
                   <SegmentedChoice
-                    aria-label="Qëllimi"
+                    aria-label={sq.cows.form.fields.purpose}
                     columns="grid-cols-3"
                     value={field.value}
                     onChange={field.onChange}
@@ -253,7 +254,7 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Raca" htmlFor="breed" error={errors.breed?.message}>
+            <FormField label={sq.cows.form.fields.breed} htmlFor="breed" error={errors.breed?.message}>
               <Controller
                 control={control}
                 name="breed"
@@ -263,7 +264,7 @@ function CowForm({ cow }: { cow?: CowDetail }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>— Pa zgjedhur —</SelectItem>
+                      <SelectItem value={NONE}>{sq.cows.form.fields.none}</SelectItem>
                       {breedOptions.map((b) => (
                         <SelectItem key={b} value={b}>
                           {b}
@@ -276,10 +277,10 @@ function CowForm({ cow }: { cow?: CowDetail }) {
             </FormField>
 
             <FormField
-              label="Data e lindjes"
+              label={sq.cows.form.fields.dateOfBirth.label}
               htmlFor="dateOfBirth"
               error={errors.dateOfBirth?.message}
-              hint={dobValid ? `Mosha: ${formatAge(dateOfBirth)}` : 'Mosha llogaritet automatikisht.'}
+              hint={dobValid ? sq.cows.form.fields.dateOfBirth.hintAge(formatAge(dateOfBirth)) : sq.cows.form.fields.dateOfBirth.hintAuto}
             >
               <Controller
                 control={control}
@@ -299,21 +300,25 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Ngjyra dhe shenjat" htmlFor="colorMarkings" error={errors.colorMarkings?.message}>
+            <FormField label={sq.cows.form.fields.color.label} htmlFor="colorMarkings" error={errors.colorMarkings?.message}>
               <Input
                 id="colorMarkings"
-                placeholder="P.sh. e bardhë me njolla të zeza"
+                placeholder={sq.cows.form.fields.color.placeholder}
                 {...register('colorMarkings')}
               />
             </FormField>
             <FormField
-              label="Stalla / vendndodhja"
+              label={sq.cows.form.fields.location.label}
               htmlFor="locationId"
               error={errors.locationId?.message}
               hint={
                 (lists.data?.locations.length ?? 0) === 0 ? (
                   <>
-                    Shtoni stalla te <Link to="/cilesimet" className="font-semibold text-forest-700 underline">Cilësimet</Link>.
+                    {sq.cows.form.fields.location.addHintBefore}
+                    <Link to="/cilesimet" className="font-semibold text-forest-700 underline">
+                      {sq.cows.form.fields.location.addHintLink}
+                    </Link>
+                    {sq.cows.form.fields.location.addHintAfter}
                   </>
                 ) : undefined
               }
@@ -330,7 +335,7 @@ function CowForm({ cow }: { cow?: CowDetail }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>— Pa zgjedhur —</SelectItem>
+                      <SelectItem value={NONE}>{sq.cows.form.fields.none}</SelectItem>
                       {(lists.data?.locations ?? []).map((l) => (
                         <SelectItem key={l.id} value={String(l.id)}>
                           {l.name}
@@ -344,14 +349,14 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           </div>
         </FormSection>
 
-        <FormSection title="Origjina">
-          <FormField label="Si erdhi në fermë?" error={errors.origin?.message}>
+        <FormSection title={sq.cows.form.sections.origin}>
+          <FormField label={sq.cows.form.fields.origin.label} error={errors.origin?.message}>
             <Controller
               control={control}
               name="origin"
               render={({ field }) => (
                 <SegmentedChoice
-                  aria-label="Origjina"
+                  aria-label={sq.cows.form.fields.origin.aria}
                   value={field.value}
                   onChange={field.onChange}
                   options={toOptions(ORIGIN_LABELS)}
@@ -361,7 +366,7 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           </FormField>
           {origin === 'BOUGHT' && (
             <div className="grid gap-5 sm:grid-cols-3">
-              <FormField label="Data e blerjes" htmlFor="purchaseDate" error={errors.purchaseDate?.message}>
+              <FormField label={sq.cows.form.fields.purchaseDate} htmlFor="purchaseDate" error={errors.purchaseDate?.message}>
                 <Controller
                   control={control}
                   name="purchaseDate"
@@ -377,10 +382,10 @@ function CowForm({ cow }: { cow?: CowDetail }) {
                   )}
                 />
               </FormField>
-              <FormField label="Shitësi" htmlFor="seller" error={errors.seller?.message}>
-                <Input id="seller" placeholder="Emri i shitësit" {...register('seller')} />
+              <FormField label={sq.cows.form.fields.seller.label} htmlFor="seller" error={errors.seller?.message}>
+                <Input id="seller" placeholder={sq.cows.form.fields.seller.placeholder} {...register('seller')} />
               </FormField>
-              <FormField label="Çmimi i blerjes" htmlFor="purchasePrice" error={errors.purchasePrice?.message}>
+              <FormField label={sq.cows.form.fields.purchasePrice} htmlFor="purchasePrice" error={errors.purchasePrice?.message}>
                 <MoneyInput id="purchasePrice" aria-invalid={!!errors.purchasePrice} {...register('purchasePrice')} />
               </FormField>
             </div>
@@ -388,12 +393,12 @@ function CowForm({ cow }: { cow?: CowDetail }) {
         </FormSection>
 
         <FormSection
-          title="Prindërit"
-          description="Zgjidhni nga kafshët e fermës, ose shkruani numrin e vathës nëse prindi nuk është në fermë."
+          title={sq.cows.form.sections.parents}
+          description={sq.cows.form.sections.parentsDescription}
         >
           <div className="grid gap-5 sm:grid-cols-2">
             <ParentField
-              label="Nëna"
+              label={sq.cows.form.fields.mother}
               sex="FEMALE"
               excludeId={cow?.id}
               selected={mother}
@@ -406,7 +411,7 @@ function CowForm({ cow }: { cow?: CowDetail }) {
               onTagChange={(t) => setValue('motherEarTag', t, { shouldDirty: true })}
             />
             <ParentField
-              label="Babai"
+              label={sq.cows.form.fields.father}
               sex="MALE"
               excludeId={cow?.id}
               selected={father}
@@ -421,18 +426,18 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           </div>
         </FormSection>
 
-        <FormSection title="Regjistrimi zyrtar">
+        <FormSection title={sq.cows.form.sections.official}>
           <FormField
-            label="Numri i regjistrimit / pasaportës"
+            label={sq.cows.form.fields.registration.label}
             htmlFor="registrationNumber"
             error={errors.registrationNumber?.message}
-            hint="Opsional."
+            hint={sq.cows.form.fields.registration.hint}
           >
             <Input id="registrationNumber" autoComplete="off" {...register('registrationNumber')} />
           </FormField>
         </FormSection>
 
-        <FormSection title="Foto" description="Foto e parë është foto kryesore. Mund të bëni foto direkt me telefon.">
+        <FormSection title={sq.cows.form.sections.photos} description={sq.cows.form.sections.photosDescription}>
           {cow ? (
             <CowPhotoManager cow={cow} />
           ) : (
@@ -440,24 +445,24 @@ function CowForm({ cow }: { cow?: CowDetail }) {
           )}
         </FormSection>
 
-        <FormSection title="Shënime">
-          <FormField label="Shënime" htmlFor="notes" error={errors.notes?.message}>
-            <Textarea id="notes" rows={4} placeholder="Çdo gjë tjetër që dëshironi të mbani mend…" {...register('notes')} />
+        <FormSection title={sq.cows.form.sections.notes}>
+          <FormField label={sq.cows.form.fields.notes.label} htmlFor="notes" error={errors.notes?.message}>
+            <Textarea id="notes" rows={4} placeholder={sq.cows.form.fields.notes.placeholder} {...register('notes')} />
           </FormField>
         </FormSection>
 
-        <FormSection title="Statusi">
+        <FormSection title={sq.cows.form.sections.status}>
           <StatusFields />
         </FormSection>
 
         {/* Sticky action bar: stays above the bottom navigation on phones */}
         <div className="sticky bottom-20 z-20 flex gap-3 rounded-3xl border bg-card/95 p-3 shadow-lift backdrop-blur lg:bottom-4">
           <Button type="button" variant="outline" size="lg" asChild className="flex-1 sm:flex-none">
-            <Link to={cow ? `/lopet/${cow.id}` : '/lopet'}>Anulo</Link>
+            <Link to={cow ? `/lopet/${cow.id}` : '/lopet'}>{sq.cows.form.actions.cancel}</Link>
           </Button>
           <Button type="submit" size="lg" className="flex-[2] sm:ml-auto sm:flex-none sm:px-10" disabled={save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" />}
-            {save.isPending ? 'Duke ruajtur…' : isEdit ? 'Ruaj ndryshimet' : 'Ruaj'}
+            {save.isPending ? sq.cows.form.actions.saving : isEdit ? sq.cows.form.actions.saveChanges : sq.cows.form.actions.save}
           </Button>
         </div>
       </form>

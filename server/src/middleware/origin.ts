@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { env } from '../env';
 import { AppError } from '../lib/http';
+import { sq } from '@kopeja/shared';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -28,9 +29,9 @@ export const originCheck: RequestHandler = (req, _res, next) => {
   try {
     url = new URL(origin);
   } catch {
-    return next(new AppError(403, 'Kërkesa u refuzua.'));
+    return next(new AppError(403, sq.errors.generic.forbidden));
   }
   const sameHost = url.host === req.get('host');
   if (sameHost || allowedOrigins.has(url.origin) || isTunnelHost(url.hostname)) return next();
-  next(new AppError(403, 'Kërkesa u refuzua: origjina nuk lejohet.'));
+  next(new AppError(403, sq.errors.generic.forbiddenOrigin));
 };

@@ -1,8 +1,8 @@
-import { Wheat } from 'lucide-react';
 import type { CowDetail } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { AnimalFeedingPanel } from '@/pages/feeding/AnimalFeedingPanel';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function FeedingTab({ cow: _cow }: { cow: CowDetail }) {
-  return <ComingSoon icon={Wheat} title="Ushqimi" description="Plani i ushqimit për këtë lopë." />;
+/** "Ushqimi" tab of a cow: current plan, one-tap "fed today", exceptions and history. */
+export function FeedingTab({ cow }: { cow: CowDetail }) {
+  const label = cow.name ? `${cow.name} · ${cow.earTag}` : cow.earTag;
+  return <AnimalFeedingPanel kind="cow" id={cow.id} label={label} active={cow.status === 'ACTIVE'} />;
 }

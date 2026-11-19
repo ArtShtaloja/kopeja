@@ -1,8 +1,9 @@
+import { sq } from '@kopeja/shared';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Duke ngarkuar">
+    <div className="space-y-3" aria-busy="true" aria-label={sq.common.states.loading}>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center gap-4 rounded-2xl border bg-card p-3 shadow-soft">
           <Skeleton className="size-14 rounded-2xl" />

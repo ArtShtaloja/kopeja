@@ -12,6 +12,7 @@ import {
   titleFromFile,
   toDocumentDTO,
 } from '../lib/documents';
+import { sq } from '@kopeja/shared';
 
 /**
  * Document files are only ever served here, after checking the document belongs to the logged-in
@@ -37,14 +38,14 @@ function sendStored(res: Response, rel: string, mime: string, filename: string, 
       },
     },
     (err) => {
-      if (err && !res.headersSent) res.status(404).json({ message: 'Skedari nuk u gjet.' });
+      if (err && !res.headersSent) res.status(404).json({ message: sq.errors.files.notFound });
     },
   );
 }
 
 async function ownedDocument(userId: number, id: number) {
   const doc = await prisma.document.findFirst({ where: { id, userId } });
-  if (!doc) throw new AppError(404, 'Dokumenti nuk u gjet.');
+  if (!doc) throw new AppError(404, sq.errors.files.documentNotFound);
   return doc;
 }
 
@@ -55,7 +56,7 @@ documentsRouter.get('/:id/file', async (req, res) => {
 
 documentsRouter.get('/:id/thumb', async (req, res) => {
   const doc = await ownedDocument(uid(req), paramId(req));
-  if (!doc.thumbPath) throw new AppError(404, 'Ky dokument nuk ka miniaturë.');
+  if (!doc.thumbPath) throw new AppError(404, sq.errors.files.noThumbnail);
   sendStored(res, doc.thumbPath, 'image/jpeg', `miniature-${doc.id}.jpg`, false);
 });
 
@@ -102,7 +103,7 @@ export async function uploadAnimalDocuments(req: Request, res: Response, kind: '
   const id = paramId(req);
   await assertAnimal(userId, kind, id);
   const files = (req.files ?? []) as Express.Multer.File[];
-  if (!files.length) throw new AppError(400, 'Zgjidhni të paktën një skedar.');
+  if (!files.length) throw new AppError(400, sq.errors.files.chooseFile);
   // Multipart forms only contain the fields the user filled in, so missing ones fall back to defaults.
   const meta = documentMetaSchema.parse({ title: '', docType: 'OTHER', docDate: '', notes: '', ...(req.body ?? {}) });
 
@@ -137,7 +138,7 @@ async function assertAnimal(userId: number, kind: 'cow' | 'flock', id: number) {
     kind === 'cow'
       ? await prisma.cow.findFirst({ where: { id, userId }, select: { id: true } })
       : await prisma.flock.findFirst({ where: { id, userId }, select: { id: true } });
-  if (!found) throw new AppError(404, kind === 'cow' ? 'Lopa nuk u gjet.' : 'Tufa nuk u gjet.');
+  if (!found) throw new AppError(404, kind === 'cow' ? sq.errors.cows.notFound : sq.errors.flocks.notFound);
 }
 
 export const documentUpload = upload.array('files', 10);

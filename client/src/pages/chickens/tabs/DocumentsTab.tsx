@@ -1,8 +1,6 @@
-import { FileText } from 'lucide-react';
 import type { FlockDTO } from '@kopeja/shared';
-import { ComingSoon } from '@/components/shared/ComingSoon';
+import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 
-/** Placeholder: replaced by the real tab in a later phase. */
-export function DocumentsTab({ flock: _flock }: { flock: FlockDTO }) {
-  return <ComingSoon icon={FileText} title="Dokumentet" description="Dokumentet dhe skedarët." />;
+export function DocumentsTab({ flock }: { flock: FlockDTO }) {
+  return <DocumentsPanel kind="flock" id={flock.id} active={flock.status === 'ACTIVE'} />;
 }

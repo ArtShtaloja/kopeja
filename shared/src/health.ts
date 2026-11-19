@@ -1,4 +1,5 @@
 import { addDays } from './time';
+import { sq } from './i18n/sq';
 import type { WithdrawalProduct } from './enums';
 
 /** Last day on which the product must not be sold: record date + withdrawal days. */
@@ -23,6 +24,5 @@ export function vaccineKey(templateId: number | null | undefined, name: string |
 }
 
 export function withdrawalSentence(product: WithdrawalProduct, untilDisplay: string): string {
-  const what = product === 'MILK' ? 'qumështin' : product === 'EGGS' ? 'vezët' : 'mishin';
-  return `Mos e shit ${what} deri më ${untilDisplay}`;
+  return sq.common.withdrawalSentence(sq.labels.withdrawal[product], untilDisplay, product === 'EGGS');
 }

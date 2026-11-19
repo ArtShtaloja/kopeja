@@ -1,26 +1,25 @@
-import { formatNumber, type FlockDTO, type FlockSortField } from '@kopeja/shared';
+import { formatNumber, sq, type FlockDTO, type FlockSortField } from '@kopeja/shared';
 
 export const FLOCK_STATUS_OPTIONS = [
-  { value: 'ACTIVE', label: 'Aktive' },
-  { value: 'ARCHIVED', label: 'Të arkivuara' },
-  { value: 'ALL', label: 'Të gjitha' },
+  { value: 'ACTIVE', label: sq.flocks.status.ACTIVE },
+  { value: 'ARCHIVED', label: sq.flocks.status.ARCHIVED },
+  { value: 'ALL', label: sq.flocks.status.ALL },
 ] as const;
 
 export type FlockSortOption = { value: string; label: string; sort: FlockSortField; order: 'asc' | 'desc' };
 
-export const FLOCK_SORT_OPTIONS: FlockSortOption[] = [
-  { value: 'name:asc', label: 'Emri (A–Z)', sort: 'name', order: 'asc' },
-  { value: 'name:desc', label: 'Emri (Z–A)', sort: 'name', order: 'desc' },
-  { value: 'currentCount:desc', label: 'Më shumë pula', sort: 'currentCount', order: 'desc' },
-  { value: 'currentCount:asc', label: 'Më pak pula', sort: 'currentCount', order: 'asc' },
-  { value: 'acquiredDate:desc', label: 'Marrë së fundmi', sort: 'acquiredDate', order: 'desc' },
-  { value: 'acquiredDate:asc', label: 'Marrë më herët', sort: 'acquiredDate', order: 'asc' },
-  { value: 'createdAt:desc', label: 'Shtuar së fundmi', sort: 'createdAt', order: 'desc' },
-];
+const sortOption = (value: keyof typeof sq.flocks.sortOptions): FlockSortOption => {
+  const [sort, order] = value.split(':') as [FlockSortField, 'asc' | 'desc'];
+  return { value, label: sq.flocks.sortOptions[value], sort, order };
+};
+
+export const FLOCK_SORT_OPTIONS: FlockSortOption[] = (
+  Object.keys(sq.flocks.sortOptions) as (keyof typeof sq.flocks.sortOptions)[]
+).map(sortOption);
 
 /** "1 pulë", "44 pula" */
 export function birdCount(n: number): string {
-  return n === 1 ? '1 pulë' : `${formatNumber(n)} pula`;
+  return n === 1 ? sq.flocks.birds.one : sq.flocks.birds.many(formatNumber(n));
 }
 
 /** Share of the starting birds that died, in percent (null when it cannot be computed). */
@@ -47,4 +46,4 @@ export const PILL_TABS_LIST =
 export const PILL_TABS_TRIGGER =
   'h-11 flex-none rounded-xl px-4 text-sm font-semibold data-active:bg-card data-active:text-forest-800 data-active:shadow-soft';
 
-export const MORTALITY_CAUSES = ['Sëmundje', 'Grabitqar', 'Të ftohtit', 'Nxehtësia', 'Lëndim', 'Shkaqe të panjohura'];
+export const MORTALITY_CAUSES = sq.flocks.mortality.causes;

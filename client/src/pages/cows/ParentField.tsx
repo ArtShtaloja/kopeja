@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
-import type { CowLookupItem, ParentRef, Sex } from '@kopeja/shared';
+import { sq, type CowLookupItem, type ParentRef, type Sex } from '@kopeja/shared';
 import { CategoryBadge } from '@/components/shared/badges';
 import { FormField } from '@/components/shared/FormField';
 import { Button } from '@/components/ui/button';
@@ -52,20 +52,20 @@ export function ParentField({ label, sex, excludeId, selected, tag, error, onSel
             className="h-11 w-full justify-between bg-card px-3.5 font-normal"
           >
             <span className={`truncate ${selected ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
-              {selected ? labelOf(selected) : 'Zgjidh nga ferma'}
+              {selected ? labelOf(selected) : sq.cows.parent.pick}
             </span>
             <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0" align="start">
           <Command shouldFilter={false}>
-            <CommandInput placeholder="Kërko sipas vathës ose emrit…" value={term} onValueChange={setTerm} />
+            <CommandInput placeholder={sq.cows.parent.searchPlaceholder} value={term} onValueChange={setTerm} />
             <CommandList>
               {lookup.isPending ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">Duke kërkuar…</p>
+                <p className="px-3 py-6 text-center text-sm text-muted-foreground">{sq.cows.parent.searching}</p>
               ) : (
                 <>
-                  <CommandEmpty>Asnjë kafshë nuk u gjet.</CommandEmpty>
+                  <CommandEmpty>{sq.cows.parent.empty}</CommandEmpty>
                   <CommandGroup>
                     {(lookup.data ?? []).map((c) => (
                       <CommandItem
@@ -97,12 +97,12 @@ export function ParentField({ label, sex, excludeId, selected, tag, error, onSel
           onClick={() => onSelect(null)}
           className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-destructive"
         >
-          <X className="size-4" /> Hiq zgjedhjen
+          <X className="size-4" /> {sq.cows.parent.clear}
         </button>
       ) : (
         <Input
-          aria-label={`${label} – numri i vathës (nëse nuk është në fermë)`}
-          placeholder="Ose shkruani numrin e vathës"
+          aria-label={sq.cows.parent.tagLabel(label)}
+          placeholder={sq.cows.parent.tagPlaceholder}
           value={tag}
           maxLength={40}
           onChange={(e) => onTagChange(e.target.value)}

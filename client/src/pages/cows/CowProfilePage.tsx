@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, MapPin, Pencil, Repeat } from 'lucide-react';
-import { CATEGORY_LABELS, SEX_LABELS, formatAge } from '@kopeja/shared';
+import { sq, CATEGORY_LABELS, SEX_LABELS, formatAge } from '@kopeja/shared';
 import { CategoryBadge, StatusBadge } from '@/components/shared/badges';
 import { CowBadges } from '@/components/shared/CowBadges';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PhotoThumb } from '@/components/shared/PhotoThumb';
+import { ReportButtons } from '@/components/shared/QrCard';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,16 +24,8 @@ import { HealthTab } from './tabs/HealthTab';
 import { MilkTab } from './tabs/MilkTab';
 import { WeightTab } from './tabs/WeightTab';
 
-const TAB_DEFS = [
-  { value: 'te-dhenat', label: 'Të dhënat' },
-  { value: 'shendeti', label: 'Shëndeti' },
-  { value: 'ushqimi', label: 'Ushqimi' },
-  { value: 'qumeshti', label: 'Qumështi' },
-  { value: 'riprodhimi', label: 'Riprodhimi' },
-  { value: 'pesha', label: 'Pesha' },
-  { value: 'dokumentet', label: 'Dokumentet' },
-  { value: 'historia', label: 'Historia' },
-] as const;
+const TAB_KEYS = ['te-dhenat', 'shendeti', 'ushqimi', 'qumeshti', 'riprodhimi', 'pesha', 'dokumentet', 'historia'] as const;
+const TAB_DEFS = TAB_KEYS.map((value) => ({ value, label: sq.cows.profile.tabs[value] }));
 
 const TABS: string[] = TAB_DEFS.map((t) => t.value);
 
@@ -47,7 +40,7 @@ export default function CowProfilePage() {
   const [statusOpen, setStatusOpen] = useState(false);
 
   const cow = query.data;
-  usePageTitle(cow ? (cow.name ?? cow.earTag) : 'Lopa');
+  usePageTitle(cow ? (cow.name ?? cow.earTag) : sq.cows.profile.titleFallback);
 
   const tabParam = sp.get('tab') ?? 'te-dhenat';
   const tab = TABS.includes(tabParam) ? tabParam : 'te-dhenat';
@@ -65,9 +58,9 @@ export default function CowProfilePage() {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (
       <>
-        <PageHeader title="Lopa" back={{ to: '/lopet', label: 'Të gjitha lopët' }} />
+        <PageHeader title={sq.cows.profile.titleFallback} back={{ to: '/lopet', label: sq.cows.profile.backToList }} />
         <ErrorState
-          message={notFound ? 'Kjo lopë nuk u gjet. Mund të jetë fshirë ose ka një adresë të gabuar.' : 'Lopa nuk u ngarkua.'}
+          message={notFound ? sq.cows.profile.notFound : sq.cows.profile.loadError}
           onRetry={notFound ? undefined : () => query.refetch()}
         />
       </>
@@ -81,19 +74,20 @@ export default function CowProfilePage() {
     <>
       <Link
         to={cow.status === 'ACTIVE' ? '/lopet' : '/lopet?status=ARCHIVE'}
-        className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="-my-1 mb-2 inline-flex min-h-11 items-center gap-1 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronLeft className="size-4" />
-        Të gjitha lopët
+        {sq.cows.profile.backToList}
       </Link>
 
       {/* Header card */}
       <section className="mb-6 rounded-3xl border bg-card p-4 shadow-soft sm:p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+         <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center sm:gap-5">
           <PhotoThumb
             src={mainPhoto ? cowPhotoUrl(mainPhoto.id) : null}
             alt={title}
-            className="size-32 rounded-3xl sm:size-36"
+            className="size-24 shrink-0 rounded-3xl sm:size-36"
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -101,7 +95,7 @@ export default function CowProfilePage() {
               <CategoryBadge category={cow.category} />
             </div>
             <CowBadges data={cow} className="mt-2" />
-            <h1 className="mt-2 font-heading text-3xl font-semibold text-forest-900 sm:text-4xl">{title}</h1>
+            <h1 className="mt-2 font-heading text-2xl font-semibold text-forest-900 sm:text-4xl">{title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span
                 className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
@@ -120,15 +114,19 @@ export default function CowProfilePage() {
               )}
             </p>
           </div>
-          <div className="flex gap-2 sm:flex-col">
-            <Button asChild className="flex-1">
-              <Link to={`/lopet/${cow.id}/ndrysho`}>
-                <Pencil /> Ndrysho
-              </Link>
-            </Button>
-            <Button variant="outline" className="flex-1" onClick={() => setStatusOpen(true)}>
-              <Repeat /> Ndrysho statusin
-            </Button>
+         </div>
+          <div className="flex flex-col gap-2 sm:w-56">
+            <div className="flex gap-2 sm:flex-col">
+              <Button asChild className="flex-1">
+                <Link to={`/lopet/${cow.id}/ndrysho`}>
+                  <Pencil /> {sq.cows.profile.edit}
+                </Link>
+              </Button>
+              <Button variant="outline" className="flex-1" onClick={() => setStatusOpen(true)}>
+                <Repeat /> {sq.cows.profile.changeStatus}
+              </Button>
+            </div>
+            <ReportButtons kind="cow" id={cow.id} />
           </div>
         </div>
       </section>

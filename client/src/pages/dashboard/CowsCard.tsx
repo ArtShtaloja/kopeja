@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { Plus } from 'lucide-react';
-import { CATEGORY_LABELS_PLURAL, COW_CATEGORIES, formatNumber, type CowCategory, type DashboardDTO } from '@kopeja/shared';
+import { CATEGORY_LABELS_PLURAL, COW_CATEGORIES, formatNumber, sq, type CowCategory, type DashboardDTO } from '@kopeja/shared';
 import { CowIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+
+const t = sq.dashboard;
 
 /** Slice colours chosen to stay distinct on the deep-green card. */
 export const CATEGORY_COLORS: Record<CowCategory, string> = {
@@ -24,19 +26,19 @@ export function CowsCard({ data, className = '' }: { data: DashboardDTO; classNa
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-cream-100/80">
-            <CowIcon className="size-5" /> Lopë aktive
+            <CowIcon className="size-5" /> {t.cows.active}
           </p>
           <p className="mt-2 font-heading text-6xl leading-none font-semibold sm:text-7xl">{formatNumber(total)}</p>
           <Link
             to="/lopet"
             className="mt-4 inline-flex min-h-10 items-center rounded-lg text-sm font-semibold text-earth-200 underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-cream-100/40 focus-visible:outline-none"
           >
-            Shiko të gjitha lopët
+            {t.cows.seeAll}
           </Link>
         </div>
 
         {total > 0 && (
-          <div className="size-32 shrink-0 sm:size-40" role="img" aria-label={`Lopët sipas kategorisë: ${summary}`}>
+          <div className="size-32 shrink-0 sm:size-40" role="img" aria-label={t.cows.chartLabel(summary)}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -63,10 +65,10 @@ export function CowsCard({ data, className = '' }: { data: DashboardDTO; classNa
 
       {total === 0 ? (
         <div className="mt-6 rounded-2xl bg-white/10 p-4 text-sm text-cream-100/90">
-          <p>Ende nuk keni asnjë lopë aktive. Shtoni të parën për të parë ndarjen sipas kategorisë.</p>
+          <p>{t.cows.empty}</p>
           <Button asChild size="lg" className="mt-3 bg-cream-100 text-forest-900 hover:bg-cream-200">
             <Link to="/lopet/e-re">
-              <Plus /> Shto lopë
+              <Plus /> {t.quick.addCow}
             </Link>
           </Button>
         </div>

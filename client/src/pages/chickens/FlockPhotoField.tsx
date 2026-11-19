@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bird, Camera, CircleCheck, ImagePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { MAX_UPLOAD_BYTES } from '@kopeja/shared';
+import { MAX_UPLOAD_BYTES, sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -39,11 +39,11 @@ export function FlockPhotoField({ currentUrl, file, removed, onFileChange, onRem
   function pick(f: File | undefined) {
     if (!f) return;
     if (!f.type.startsWith('image/') && !IMAGE_NAME.test(f.name)) {
-      toast.error('Lejohen vetëm foto JPG, PNG ose HEIC.');
+      toast.error(sq.flocks.photo.wrongType);
       return;
     }
     if (f.size > MAX_UPLOAD_BYTES) {
-      toast.error('Fotoja është shumë e madhe. Madhësia maksimale është 15 MB.');
+      toast.error(sq.flocks.photo.tooBig);
       return;
     }
     onFileChange(f);
@@ -57,27 +57,27 @@ export function FlockPhotoField({ currentUrl, file, removed, onFileChange, onRem
     <div className="space-y-3">
       <div className="relative grid aspect-[4/3] w-full max-w-sm place-items-center overflow-hidden rounded-2xl border border-dashed border-input bg-cream-100">
         {preview && !previewFailed ? (
-          <img src={preview} alt="Fotoja e tufës" className="size-full object-cover" onError={() => setPreviewFailed(true)} />
+          <img src={preview} alt={sq.flocks.photo.alt} className="size-full object-cover" onError={() => setPreviewFailed(true)} />
         ) : file ? (
           <div className="flex flex-col items-center gap-2 px-4 text-center text-sm text-forest-800">
             <CircleCheck className="size-8 text-forest-600" />
-            <span className="font-semibold">Fotoja u zgjodh</span>
+            <span className="font-semibold">{sq.flocks.photo.chosen}</span>
             <span className="max-w-full truncate text-xs text-muted-foreground">{file.name}</span>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 text-muted-foreground">
             <Bird className="size-10 text-earth-400" />
-            <span className="text-sm">Ende pa foto</span>
+            <span className="text-sm">{sq.flocks.photo.none}</span>
           </div>
         )}
       </div>
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => galleryRef.current?.click()}>
-          <ImagePlus /> Zgjidh foto
+          <ImagePlus /> {sq.flocks.photo.gallery}
         </Button>
         <Button type="button" variant="outline" onClick={() => cameraRef.current?.click()}>
-          <Camera /> Bëj foto
+          <Camera /> {sq.flocks.photo.camera}
         </Button>
         {hasPhoto && (
           <Button
@@ -89,7 +89,7 @@ export function FlockPhotoField({ currentUrl, file, removed, onFileChange, onRem
               onRemovedChange(!!currentUrl);
             }}
           >
-            <Trash2 /> Hiq foton
+            <Trash2 /> {sq.flocks.photo.remove}
           </Button>
         )}
       </div>

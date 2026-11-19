@@ -8,6 +8,7 @@ import {
   CHICKEN_BREEDS,
   COW_BREEDS,
   breedSchema,
+  sq,
   type BreedDTO,
   type BreedValues,
   type Species,
@@ -24,17 +25,11 @@ import { applyServerErrors, errorMessage } from '@/lib/forms';
 import { keys } from '@/lib/queries';
 import { SettingsCard } from './SettingsCard';
 
+const t = sq.settings.breeds;
+
 const SPECIES_TEXT: Record<Species, { builtIn: readonly string[]; placeholder: string; empty: string }> = {
-  COW: {
-    builtIn: COW_BREEDS,
-    placeholder: 'p.sh. Limousin',
-    empty: 'Nuk keni shtuar asnjë racë lopësh.',
-  },
-  CHICKEN: {
-    builtIn: CHICKEN_BREEDS,
-    placeholder: 'p.sh. Ross 308',
-    empty: 'Nuk keni shtuar asnjë racë pulash.',
-  },
+  COW: { builtIn: COW_BREEDS, placeholder: t.placeholder.cows, empty: t.emptyMine.cows },
+  CHICKEN: { builtIn: CHICKEN_BREEDS, placeholder: t.placeholder.chickens, empty: t.emptyMine.chickens },
 };
 
 function BreedSection({ species }: { species: Species }) {
@@ -56,7 +51,7 @@ function BreedSection({ species }: { species: Species }) {
     onSuccess: (b) => {
       reset({ name: '', species });
       refresh();
-      toast.success(`Raca "${b.name}" u shtua.`);
+      toast.success(t.added(b.name));
     },
     onError: (err) => {
       if (!applyServerErrors(err, setError)) toast.error(errorMessage(err));
@@ -67,7 +62,7 @@ function BreedSection({ species }: { species: Species }) {
     mutationFn: (b: BreedDTO) => api.delete(`/settings/breeds/${b.id}`),
     onSuccess: () => {
       refresh();
-      toast.success('Raca u hoq nga lista.');
+      toast.success(t.removed);
       setDeleting(null);
     },
     onError: (err) => {
@@ -82,7 +77,7 @@ function BreedSection({ species }: { species: Species }) {
   return (
     <div className="space-y-5">
       <form onSubmit={handleSubmit((v) => add.mutate(v))} noValidate>
-        <FormField label="Shto racë të re" htmlFor={`breed-${species}`} error={formState.errors.name?.message}>
+        <FormField label={t.addLabel} htmlFor={`breed-${species}`} error={formState.errors.name?.message}>
           <div className="flex gap-2">
             <Input
               id={`breed-${species}`}
@@ -92,21 +87,21 @@ function BreedSection({ species }: { species: Species }) {
               {...register('name')}
             />
             <Button type="submit" size="lg" disabled={add.isPending} className="shrink-0">
-              {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Shto
+              {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />} {sq.common.actions.add}
             </Button>
           </div>
         </FormField>
       </form>
 
       <div>
-        <h3 className="mb-2 font-sans text-sm font-semibold text-forest-900">Racat tuaja</h3>
+        <h3 className="mb-2 font-sans text-sm font-semibold text-forest-900">{t.mineHeading}</h3>
         {list.isPending ? (
           <div className="flex gap-2" aria-busy="true">
             <Skeleton className="h-11 w-28 rounded-full" />
             <Skeleton className="h-11 w-24 rounded-full" />
           </div>
         ) : list.isError ? (
-          <ErrorState message="Racat nuk u ngarkuan." onRetry={() => void list.refetch()} />
+          <ErrorState message={t.loadFailed} onRetry={() => void list.refetch()} />
         ) : mine.length === 0 ? (
           <p className="text-sm text-muted-foreground">{text.empty}</p>
         ) : (
@@ -120,7 +115,7 @@ function BreedSection({ species }: { species: Species }) {
                 <button
                   type="button"
                   onClick={() => setDeleting(b)}
-                  aria-label={`Hiq racën "${b.name}"`}
+                  aria-label={t.removeAria(b.name)}
                   className="grid size-9 place-items-center rounded-full text-forest-700 transition-colors hover:bg-forest-100 hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   <X className="size-4" />
@@ -132,8 +127,8 @@ function BreedSection({ species }: { species: Species }) {
       </div>
 
       <div>
-        <h3 className="mb-1 font-sans text-sm font-semibold text-forest-900">Racat e gatshme</h3>
-        <p className="mb-2 text-sm text-muted-foreground">Këto janë gjithmonë në listë dhe nuk mund të hiqen.</p>
+        <h3 className="mb-1 font-sans text-sm font-semibold text-forest-900">{t.builtInHeading}</h3>
+        <p className="mb-2 text-sm text-muted-foreground">{t.builtInNote}</p>
         <ul className="flex flex-wrap gap-1.5">
           {builtIn.map((b) => (
             <li key={b} className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
@@ -146,9 +141,9 @@ function BreedSection({ species }: { species: Species }) {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={deleting ? `Të hiqet raca "${deleting.name}"?` : 'Të hiqet raca?'}
-        description="Kafshët që e kanë këtë racë nuk ndryshojnë. Raca thjesht hiqet nga lista e zgjedhjes."
-        confirmLabel="Hiq"
+        title={deleting ? t.confirmTitle(deleting.name) : t.confirmTitleFallback}
+        description={t.confirmDescription}
+        confirmLabel={t.confirmLabel}
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting)}
       />
@@ -163,16 +158,16 @@ export function BreedsCard() {
   return (
     <SettingsCard
       icon={Dna}
-      title="Racat e mia"
-      description="Shtoni racat që nuk janë në listën e gatshme. Do të shfaqen te formularët dhe filtrat."
+      title={t.title}
+      description={t.description}
     >
       <Tabs defaultValue="COW" className="gap-5">
-        <TabsList className="group-data-horizontal/tabs:h-auto w-full rounded-2xl bg-secondary/70 p-1 sm:max-w-xs" aria-label="Lloji i kafshës">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full rounded-2xl bg-secondary/70 p-1 sm:max-w-xs" aria-label={t.speciesAria}>
           <TabsTrigger value="COW" className={TRIGGER}>
-            Lopë
+            {t.species.cows}
           </TabsTrigger>
           <TabsTrigger value="CHICKEN" className={TRIGGER}>
-            Pula
+            {t.species.chickens}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="COW">

@@ -16,8 +16,10 @@
     "db:deploy": "npm run db:deploy -w server",
     "create-user": "npm run create-user -w server --",
     "reset-password": "npm run reset-password -w server --",
-    "seed": "npm run seed -w server",
-    "dev:clean": "rm -rf client/node_modules/.vite && npm run dev"
+    "seed": "npm run seed -w server --",
+    "dev:clean": "rm -rf client/node_modules/.vite && npm run dev",
+    "restore": "npm run restore -w server --",
+    "audit": "npm run audit -w server"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

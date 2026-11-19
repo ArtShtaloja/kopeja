@@ -1,4 +1,5 @@
-import { formatAge, formatDate, formatNumber, FLOCK_PURPOSE_LABELS, type FlockDTO } from '@kopeja/shared';
+import { formatAge, formatDate, formatNumber, FLOCK_PURPOSE_LABELS, sq, type FlockDTO } from '@kopeja/shared';
+import { QrCard } from '@/components/shared/QrCard';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -14,29 +15,31 @@ export function FlockInfoTab({ flock }: { flock: FlockDTO }) {
     <div className="space-y-4">
       <section className="rounded-3xl border bg-card px-5 py-2 shadow-soft sm:px-6">
         <dl>
-          <Row label="Raca">{flock.breed ?? '—'}</Row>
-          <Row label="Qëllimi">{FLOCK_PURPOSE_LABELS[flock.purpose]}</Row>
-          <Row label="Data e marrjes">
+          <Row label={sq.flocks.info.breed}>{flock.breed ?? '—'}</Row>
+          <Row label={sq.flocks.info.purpose}>{FLOCK_PURPOSE_LABELS[flock.purpose]}</Row>
+          <Row label={sq.flocks.info.acquired}>
             {formatDate(flock.acquiredDate)}
             {flock.acquiredDate && (
-              <span className="ml-2 font-normal text-muted-foreground">({formatAge(flock.acquiredDate)} më parë)</span>
+              <span className="ml-2 font-normal text-muted-foreground">{sq.flocks.info.ago(formatAge(flock.acquiredDate))}</span>
             )}
           </Row>
-          <Row label="Numri fillestar">{formatNumber(flock.startingCount)}</Row>
-          <Row label="Numri aktual">{formatNumber(flock.currentCount)}</Row>
-          <Row label="Vendndodhja">{flock.locationName ?? '—'}</Row>
-          <Row label="Shtuar në sistem">{formatDate(flock.createdAt)}</Row>
+          <Row label={sq.flocks.info.startingCount}>{formatNumber(flock.startingCount)}</Row>
+          <Row label={sq.flocks.info.currentCount}>{formatNumber(flock.currentCount)}</Row>
+          <Row label={sq.flocks.info.location}>{flock.locationName ?? '—'}</Row>
+          <Row label={sq.flocks.info.createdAt}>{formatDate(flock.createdAt)}</Row>
         </dl>
       </section>
 
       <section className="rounded-3xl border bg-card p-5 shadow-soft sm:p-6">
-        <h2 className="font-heading text-lg font-semibold text-forest-900">Shënime</h2>
+        <h2 className="font-heading text-lg font-semibold text-forest-900">{sq.flocks.info.notes}</h2>
         {flock.notes ? (
           <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">{flock.notes}</p>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Nuk ka shënime për këtë tufë.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{sq.flocks.info.noNotes}</p>
         )}
       </section>
+
+      <QrCard kind="flock" id={flock.id} label={flock.name} />
     </div>
   );
 }

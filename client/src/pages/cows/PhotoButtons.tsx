@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Camera, ImagePlus } from 'lucide-react';
+import { sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import { IMAGE_ACCEPT } from './photoUtils';
 
@@ -22,10 +23,10 @@ export function PhotoButtons({ onFiles, disabled }: Props) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={disabled} onClick={() => galleryRef.current?.click()}>
-        <ImagePlus /> Zgjidh foto
+        <ImagePlus /> {sq.cows.photos.gallery}
       </Button>
       <Button type="button" variant="outline" disabled={disabled} onClick={() => cameraRef.current?.click()}>
-        <Camera /> Bëj foto
+        <Camera /> {sq.cows.photos.camera}
       </Button>
       <input ref={galleryRef} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={handle} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={handle} />
