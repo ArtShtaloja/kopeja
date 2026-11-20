@@ -4,7 +4,9 @@ import { sq } from '@kopeja/shared';
 import { cn } from '@/lib/utils';
 import { Container } from './Container';
 import { EarTag } from './EarTag';
-import { REMINDER_DEMO, Thumb } from './MiniDashboard';
+import { PHOTOS } from './images';
+import { REMINDER_DEMO } from './MiniDashboard';
+import { PhotoThumb } from './Photo';
 import { Reveal } from './Reveal';
 import { SECTIONS } from './content';
 
@@ -84,7 +86,7 @@ export default function Features() {
               </p>
             </div>
             <div className="flex items-center gap-4 self-start rounded-2xl bg-cream-100 p-4 sm:self-auto">
-              <Thumb tone={0} className="size-20 rounded-xl" />
+              <PhotoThumb photo={PHOTOS.cow} className="size-20 rounded-xl" />
               <div>
                 <EarTag size="sm">0412</EarTag>
                 <div className="mt-2 font-heading text-lg leading-none font-semibold text-forest-900">{t.profiles.sampleName}</div>

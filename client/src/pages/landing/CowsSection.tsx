@@ -5,7 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { Container } from './Container';
 import { EarTag } from './EarTag';
-import { Thumb } from './MiniDashboard';
+import { PHOTOS } from './images';
+import { PhotoThumb } from './Photo';
 import { Reveal } from './Reveal';
 import { SECTIONS } from './content';
 
@@ -60,7 +61,7 @@ export default function CowsSection() {
         <Reveal delay={120} className="min-w-0">
           <div className="overflow-hidden rounded-[1.75rem] bg-card text-card-foreground shadow-lift ring-1 ring-white/10">
             <div className="flex items-center gap-4 border-b border-border bg-cream-100 p-4 sm:p-5">
-              <Thumb tone={0} className="size-16 rounded-xl sm:size-20" />
+              <PhotoThumb photo={PHOTOS.cow} className="size-16 rounded-xl sm:size-20" />
               <div className="min-w-0 flex-1">
                 <div className="font-heading text-2xl leading-none font-semibold text-forest-900">{sq.landing.cows.profile.name}</div>
                 <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-semibold">

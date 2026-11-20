@@ -622,6 +622,27 @@ const landing = {
     },
   },
 
+  /** Photo section between the chickens and the benefits (photos: Farma Imas, Cermjan). */
+  farm: {
+    title: 'Ndërtuar për një fermë të vërtetë',
+    intro:
+      'Mëngjeset e hershme në stallë, kullotat, traktorët dhe puna që nuk pret. Kopeja është menduar për ritmin e përditshëm të fermës, jo për zyrën.',
+    text: 'Çdo ekran është bërë për telefonin: butona të mëdhenj, pak shkrim dhe rezultat të menjëhershëm, pikërisht aty ku ndodh puna.',
+    credit: 'Fotografitë: Farma Imas, Cermjan',
+    captions: {
+      aerial: 'Farma nga lart',
+      night: 'Oborri në mbrëmje',
+    },
+  },
+
+  /** Alt texts of the landing page photos (sq.landing.images). Decorative avatars use an empty alt (the name sits next to them). */
+  images: {
+    hero: 'Stalla e lopëve me çati druri, ku lopët hanë sanë',
+    aerial: 'Pamje nga lart e ndërtesave dhe makinerive të fermës',
+    night: 'Oborri i fermës i ndriçuar natën, me stallën në të djathtë',
+    logo: 'Logoja e Farma Imas, Cermjan',
+  },
+
   benefits: {
     title: 'Më pak shqetësim, më shumë kohë për fermën',
     intro: 'Rregulli nuk është qëllim në vetvete. Qëllimi është të dini gjithmonë ku është çdo gjë.',

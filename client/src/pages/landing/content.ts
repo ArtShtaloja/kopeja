@@ -6,6 +6,7 @@ export const SECTIONS = {
   how: 'si-funksionon',
   cows: 'lopet',
   chickens: 'pulat',
+  farm: 'ferma',
   faq: 'pyetje',
   contact: 'kontakti',
 } as const;

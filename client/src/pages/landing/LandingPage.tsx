@@ -5,6 +5,7 @@ import ChickensSection from './ChickensSection';
 import Contact from './Contact';
 import CowsSection from './CowsSection';
 import Faq from './Faq';
+import Farm from './Farm';
 import Features from './Features';
 import Footer from './Footer';
 import Header from './Header';
@@ -33,6 +34,7 @@ export default function LandingPage() {
         <HowItWorks />
         <CowsSection />
         <ChickensSection />
+        <Farm />
         <Benefits />
         <Faq />
         <Contact />

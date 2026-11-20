@@ -2,7 +2,8 @@ import type { LucideIcon } from 'lucide-react';
 import { Bird, ClipboardList, Egg, Syringe, Users, Warehouse } from 'lucide-react';
 import { sq } from '@kopeja/shared';
 import { Container } from './Container';
-import { Thumb } from './MiniDashboard';
+import { PHOTOS } from './images';
+import { PhotoThumb } from './Photo';
 import { Reveal } from './Reveal';
 import { SECTIONS } from './content';
 
@@ -18,7 +19,7 @@ function FlockCard() {
   return (
     <div className="rounded-[1.75rem] bg-card p-5 text-card-foreground shadow-lift ring-1 ring-black/5 sm:p-6">
       <div className="flex items-center gap-4">
-        <Thumb tone={1} className="size-14 rounded-xl" />
+        <PhotoThumb photo={PHOTOS.flock} className="size-14 rounded-xl" />
         <div className="min-w-0">
           <div className="font-heading text-2xl leading-none font-semibold text-forest-900">{c.name}</div>
           <div className="mt-1.5 text-sm text-muted-foreground">{c.meta}</div>

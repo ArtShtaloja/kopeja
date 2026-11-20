@@ -4,7 +4,8 @@ import { sq } from '@kopeja/shared';
 import { Button } from '@/components/ui/button';
 import { Container } from './Container';
 import { DeviceCluster } from './DeviceMockup';
-import { Furrows } from './Furrows';
+import { PHOTOS } from './images';
+import { Photo } from './Photo';
 import { SECTIONS } from './content';
 
 const delay = (ms: number) => ({ ['--kp-delay' as string]: `${ms}ms` });
@@ -46,9 +47,20 @@ export default function Hero() {
           </ul>
         </div>
 
-        <div className="relative overflow-hidden rounded-[2rem] bg-forest-800 p-5 pb-6 sm:p-9 sm:pb-10 lg:rounded-[2.5rem] lg:p-10 lg:pb-12">
-          <Furrows className="text-forest-500/35" />
-          <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-forest-600/30 blur-3xl" />
+        <div className="relative isolate overflow-hidden rounded-[2rem] bg-forest-800 p-5 pb-6 sm:p-9 sm:pb-10 lg:rounded-[2.5rem] lg:p-10 lg:pb-12">
+          {/* The real barn behind the app: a green wash keeps the screens readable and ties the photo to the palette. */}
+          <Photo
+            photo={PHOTOS.barn}
+            alt={sq.landing.images.hero}
+            priority
+            sizes="(min-width: 1024px) 52vw, 100vw"
+            className="absolute inset-0 -z-20 size-full object-cover"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-gradient-to-br from-forest-900/68 via-forest-800/50 to-forest-900/74"
+          />
+          <div className="pointer-events-none absolute -top-24 -right-16 -z-10 size-72 rounded-full bg-forest-600/30 blur-3xl" />
           <DeviceCluster className="relative" />
         </div>
       </Container>
