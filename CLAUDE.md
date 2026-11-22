@@ -44,3 +44,22 @@ Modern, clean and trustworthy with a farm feeling, not old-fashioned. Colors: de
 - Keep `npm run seed` working with realistic demo data (about 30 cows and 3 flocks) for testing
 - Animals are never permanently deleted by default; use status/archive instead
 - After each step, make a git commit and give me a short summary of what changed
+- Only the main agent edits `server/prisma/schema.prisma` and runs migrations, one at a time (sub-agents may build independent UI pieces)
+
+## Conventions learned while building
+Facts about how this project works that are easy to get wrong. The full history is in `summary.md`.
+- **One text file:** all Albanian text (UI, labels, validation, API messages, PDF/Excel) lives in `shared/src/i18n/sq.ts`, read as `sq.<area>.<key>`
+  by client and server. Never hard-code Albanian in a component or route. The file has no runtime imports. My own wording wins over proofreading
+  suggestions (e.g. "Mos e shit qumështin deri më …", "Ngordhur", "Therur", "Më mbaj të kyçur").
+- **Ports and phones:** only port 5173 is exposed (Wi-Fi or a VS Code dev tunnel). The API listens on 127.0.0.1:3001 behind the Vite `/api`
+  proxy, so the client uses relative `/api` URLs only (no localhost or LAN address in client code). VS Code resets a forwarded port to
+  Private when the dev server restarts; set it to Public again for a phone that is not signed in.
+- **Vite:** every client dependency must be in `optimizeDeps.include` in `client/vite.config.ts`. A blank page with `504` errors for
+  `/node_modules/.vite/deps/*` means the cache is stale: run `npm run dev:clean`.
+- **Time zone:** all "today" logic uses Europe/Belgrade through `shared/src/time.ts`, whatever the computer's time zone is.
+- **Seed:** `npm run seed` wipes and recreates the demo user's data and changes every id. Do not reseed while something else is testing against it.
+  `-- --large` creates a separate `large@kopeja.local` account (about 1,500 cows) for performance checks. Never seed in production.
+- **Landing photos:** WebP variants in `client/src/assets/landing/`, declared in `client/src/pages/landing/images.ts`, shown with the `Photo` component
+  (`srcset`, real width/height, lazy loading except the hero). Their texts are under `sq.landing.farm` and `sq.landing.images`.
+- **Checks before a commit:** `npm run typecheck`, `npm run build` and `npm run audit` (every route needs login and filters by user).
+- **Not production-ready by design:** the app has no production start mode and does not serve `client/dist`. See "If you host it later" in the README.

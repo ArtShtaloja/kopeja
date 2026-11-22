@@ -16,10 +16,11 @@ Kopeja/
 │  ├─ scripts/   create-user, reset-password, restore, audit-routes, make-icons
 │  ├─ uploads/   private files (git-ignored, never served statically)
 │  └─ src/       app, routes, middleware, session store, images/PDF/Excel/QR, reminders and breeding logic
-└─ client/   React app (landing page, login, protected app, home-screen manifest)
+└─ client/   React app (landing page with farm photos, login, protected app, home-screen manifest)
 ```
 
-This app is built to run **locally on your own computer** (no hosting or deployment).
+This app is built to run **locally on your own computer** (no hosting or deployment). If you ever want to host it, read
+*If you host it later* near the end of this file first.
 
 ## What the app does
 
@@ -102,15 +103,23 @@ The API only listens on this computer. Your phone always talks to the web app on
 
 ### Phone access from anywhere (VS Code dev tunnel)
 1. In VS Code open the **Ports** tab, click **Forward a Port** and enter **5173** (only this port; never 3001).
-2. Right-click the forwarded port → **Port Visibility** → keep **Private** (you sign in with your Microsoft/GitHub
-   account on the phone) or choose **Public** if you accept that anyone with the link can reach the login page.
-3. Open the `https://xxxx-5173.euw.devtunnels.ms` address on your phone and log in as usual.
+2. Right-click the forwarded port → **Port Visibility**:
+   - **Private** (VS Code's default): only a browser that is signed in to *your* GitHub/Microsoft account can open it. Anyone else
+     is redirected to a GitHub sign-in page and never reaches the app.
+   - **Public**: anyone with the link can reach the app's login page. Use it for a phone that is not signed in, and remove the
+     forward when you are done.
+3. Open the `https://xxxx-5173.euw.devtunnels.ms` address on your phone and log in as usual. The first visit from a new device
+   shows Microsoft's "You are about to connect to a developer tunnel" page: tap **Continue** (shown once per tunnel).
 4. Optional: so QR codes open the app on the phone, set `APP_URL="https://xxxx-5173.euw.devtunnels.ms"` (and
    `TUNNEL_URL` to the same value) in `.env`, then restart `npm run dev`. For the same-Wi-Fi case use
    `APP_URL="http://192.168.1.20:5173"`.
 
 Everything works through the one forwarded port: the app only uses relative `/api/...` URLs, Vite accepts
 `*.devtunnels.ms` hosts, hot reload works over the tunnel, and photo uploads and downloads go through the same port.
+
+**Restarting resets the visibility.** VS Code drops an automatically detected forward when the dev server stops and forwards it
+again (as Private) when the server starts. After every restart, check the Ports tab and set the port to Public again if you need
+it. A port added by hand with **Forward a Port** normally stays in the list between restarts.
 
 ## QR codes
 
@@ -136,6 +145,17 @@ All user-facing text lives in **one file**: `shared/src/i18n/sq.ts` (UI, labels,
 texts). Fix a word there and it changes everywhere. Components read it as `sq.health.xyz`; the server uses the same file for
 its error messages.
 
+## Landing page
+
+The public page at `/` lives in `client/src/pages/landing/`; every text on it is under `sq.landing` in `shared/src/i18n/sq.ts`.
+Its farm photos are in `client/src/assets/landing/` as WebP files in several widths (about 980 KB in total). They are listed
+once in `client/src/pages/landing/images.ts` and shown through the `Photo` component, which sets `srcset`, the real width and height
+(so the page does not jump while loading) and lazy loading (the hero image loads first).
+
+To replace a photo, export it as WebP in the same widths under the same file names (or edit `images.ts`), keep `width` and
+`height` in `images.ts` equal to the largest file, and change its alt text in `sq.landing.images`. The aerial photo is only 1096 px
+wide, so a larger original would look sharper. The line "Fotografitë: Farma Imas, Cermjan" is `sq.landing.farm.credit`.
+
 ## Add to the phone's home screen
 
 Open the app on your phone, then in Safari choose *Share → Add to Home Screen*, or in Chrome *⋮ → Add to Home screen*.
@@ -155,8 +175,28 @@ computer or phone is set to.
 - `npm run audit` proves it: every API route answers 401 without a login, no route lets one user read or change another user's data, every write route rejects invalid input, and `/uploads` is not reachable.
 - Animals are never permanently deleted: sold/dead/slaughtered cows go to the archive ("Arkiva") and flocks can be archived.
 
+## If you host it later
+
+The app is built for local use. A read-only audit found that it has **no production mode yet**:
+
+- It runs through `tsx` (needs devDependencies), the root has no `start` script, and the API does **not** serve `client/dist` or an
+  `index.html` fallback, so a web server such as nginx or Caddy must serve the built client and proxy `/api` to the API.
+- Uploads are stored on local disk (`UPLOAD_DIR`), and the login rate limiter and session cleanup run inside the one Node process.
+- `trust proxy` is fixed to `loopback`, so it only suits a proxy on the same machine. Behind another kind of proxy, every visitor
+  looks like one client and `COOKIE_SECURE=true` can stop sessions from sticking.
+- The proxy must allow request bodies of about 16 MB (uploads) and give PDF, Excel and backup downloads enough time.
+- Use `npm run create-user` on a server, never `npm run seed` (the demo account has a known password).
+- Only MySQL 9.6 and Node 26 were tested; MySQL 8.0, MariaDB and Node 22/24 are untested.
+
+The simplest fit is a small Linux VPS where you run Node, MySQL and a web server yourself. Managed Node.js plans need a few code
+changes first. Vercel does not fit (a long-running server with local-disk uploads). More detail is in `summary.md`.
+
 ## Troubleshooting
 
+- **The tunnel address opens a GitHub sign-in page, or a phone that is not signed in cannot open it** – the forwarded port is
+  **Private**. In VS Code's Ports tab, right-click port 5173 → Port Visibility → Public. This resets whenever the dev server restarts.
+- **The tunnel address shows "You are about to connect to a developer tunnel"** – that is Microsoft's one-time warning page. Tap
+  **Continue**.
 - **Blank white page, red `504 (Gateway Timeout)` errors for `/node_modules/.vite/deps/…`** – Vite's dependency cache
   was deleted or is stale (for example after a second Vite process or a config change while the app was running).
   Stop the app and run `npm run dev:clean`, then reload the page (hard reload on the phone).
