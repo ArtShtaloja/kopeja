@@ -40,8 +40,30 @@ This app is built to run **locally on your own computer** (no hosting or deploym
 
 ## First-time setup
 
+Make sure MySQL is running, then:
+
 ```bash
-# 1. Install all dependencies (root, shared, server, client)
+npm install      # installs everything (root, shared, server, client) and generates the Prisma client
+npm run setup    # asks for the MySQL connection, then creates .env, the database, the tables and the demo data
+npm run dev
+```
+
+Open <http://localhost:5173>, press **Hyr** and log in with the demo account `demo@kopeja.local` / `Demo12345!`.
+To create your own account (there is no public sign-up): `npm run create-user`.
+
+`npm run setup` tells you which MySQL server it uses (`host:port`) and is safe to run again: it keeps an existing `.env` and
+never changes existing data. Options:
+
+- `npm run setup -- --yes`: no questions, use the defaults (127.0.0.1:3306, user root, no password, database kopeja)
+- `npm run setup -- --port 3307 --user root --password '...' --database kopeja`: give the connection directly
+- `npm run setup -- --reset`: reload the demo account's data (other accounts are never touched)
+
+If two MySQL servers run on the computer (for example XAMPP on 3306 and Homebrew MySQL on 3307), check the port.
+
+### Manual setup (what `npm run setup` does)
+
+```bash
+# 1. Install all dependencies (root, shared, server, client); this also generates the Prisma client
 npm install
 
 # 2. Configure the environment
@@ -80,6 +102,7 @@ Open <http://localhost:5173>, press **Hyr**, and log in.
 | --- | --- |
 | `npm run dev` | API + web app with hot reload (phones can use the printed Wi-Fi address) |
 | `npm run dev:clean` | Same, after deleting Vite's dependency cache (use it if the page is blank) |
+| `npm run setup` | First-time setup: asks for the MySQL connection, creates `.env`, the database and the tables, and loads the demo data (skipped if the database already has accounts). Flags: `-- --yes`, `-- --port 3307 --user root --password '...' --database kopeja`, `-- --reset` |
 | `npm run create-user` | Interactive: creates a user (email, owner name, farm name, password). Flags: `-- --email a@b.com --password '...' --name 'Owner' --farm 'Farm'` |
 | `npm run reset-password` | Interactive: sets a new password and signs the user out everywhere. Flags: `-- --email a@b.com --password '...'` |
 | `npm run seed` | Creates/resets the demo user `demo@kopeja.local` (password `Demo12345!`) and fills it with demo cows, flocks, stalls and photos. To fill an existing account instead: `npm run seed -- --email you@example.com --reset` (wipes that account's animals first) |

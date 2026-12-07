@@ -11,6 +11,7 @@
     "db:migrate": "dotenv-cli -e ../.env -- prisma migrate dev",
     "db:deploy": "dotenv-cli -e ../.env -- prisma migrate deploy",
     "db:studio": "dotenv-cli -e ../.env -- prisma studio",
+    "setup": "tsx scripts/setup.ts",
     "create-user": "tsx scripts/create-user.ts",
     "reset-password": "tsx scripts/reset-password.ts",
     "seed": "tsx prisma/seed.ts",

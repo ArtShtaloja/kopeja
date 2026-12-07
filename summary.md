@@ -192,7 +192,8 @@ Things to know about the photos:
 - **If you host it later:** answer the audit's questions (number of users, Hostinger plan, comfort with a Linux server, a private GitHub
   repository for auto-deploy, domain and Cloudflare, uptime and backup expectations, budget) and then make the small code changes listed in section 5.
 - **Automatic backups do not exist.** The in-app ZIP backup is manual.
-- **Untested:** MySQL 8.0 and MariaDB (only MySQL 9.6 was used), Node 22 and 24 (only Node 26 locally).
+- **Untested:** MySQL 8.0 and Node 22 and 24 (only MySQL 9.6 and Node 26 locally). MariaDB 10.4 (XAMPP) accepted all migrations and the
+  demo data in one accidental test on 7 Dec, but the app itself was never run against it.
 - **Local environment state:** the dev servers were left running (`http://localhost:5173`). Stop them with Ctrl+C in their terminal.
   The `large@kopeja.local` test account was deleted; recreate it with `npm run seed -- --large` if you want the performance test.
 
@@ -202,3 +203,16 @@ Things to know about the photos:
 - API routes: `server/src/routes/`; schema and migrations: `server/prisma/`; scripts: `server/scripts/`.
 - Dev environment notes (MySQL on port 3307, Prisma pinned to 6.x, Vite cache pitfalls) are in the assistant's memory file for this project
   and summarised in `CLAUDE.md` under "Conventions learned while building".
+
+## 10. GitHub and one-command setup (7 Dec)
+
+- The project is on GitHub (public).
+- A fresh clone did not work, although the original folder did. Two fixes (`4261888`):
+  - Root `postinstall` runs `prisma generate`. npm 11 skips dependency install scripts, so a fresh clone had no generated Prisma client.
+  - The `db:*` scripts call `dotenv-cli`. Both `dotenv@18` and `dotenv-cli` install a `dotenv` command; on a fresh install the wrong one won.
+- `npm run setup` (`server/scripts/setup.ts`) does the whole first-time setup: it asks for the MySQL connection, checks it before
+  writing `.env` (with a new `SESSION_SECRET`), creates the database (`utf8mb4_unicode_ci`), applies the migrations and loads the demo
+  data. If the database already has accounts, it skips the demo data unless `--reset` is given. It prints the `host:port` it uses,
+  because a computer can run two MySQL servers.
+- Setup for someone else: `git clone`, `npm install`, `npm run setup`, `npm run dev`. The real data (database contents and uploads) and
+  `.env` are never in the repository. To share real data, send the in-app backup ZIP privately and load it with `npm run restore`.
