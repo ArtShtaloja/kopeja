@@ -9,6 +9,7 @@
     "client"
   ],
   "scripts": {
+    "postinstall": "npm run db:generate -w server",
     "dev": "concurrently -k -n server,client -c green,blue \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
     "typecheck": "npm run typecheck --workspaces --if-present",
